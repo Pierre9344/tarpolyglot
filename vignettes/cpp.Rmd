@@ -591,7 +591,7 @@ The libraries are loaded one at a time (see "Current limitations"), so call them
 
 ## Step output and polyglot_log()
 
-C++ steps are covered by [polyglot_log()](polyglot_log.html), with one caveat: `Rcpp::Rcout` and `Rcpp::Rcerr`, the idiomatic Rcpp printing calls, route through R's own output connection system, so they are captured the same way `cat()` output is. Raw `std::cout` / `std::cerr` / `printf()` write straight to the OS file descriptor and bypass that system entirely, so they are **not** captured, use `Rcpp::Rcout` / `Rcpp::Rcerr` in compiled code instead of raw C++ streams if you want step output in these logs:
+C++ steps are covered by `polyglot_log()`, with one caveat: `Rcpp::Rcout` and `Rcpp::Rcerr`, the idiomatic Rcpp printing calls, route through R's own output connection system, so they are captured the same way `cat()` output is. Raw `std::cout` / `std::cerr` / `printf()` write straight to the OS file descriptor and bypass that system entirely, so they are **not** captured, use `Rcpp::Rcout` / `Rcpp::Rcerr` in compiled code instead of raw C++ streams if you want step output in these logs:
 
 ``` r
 tar_option_set(
