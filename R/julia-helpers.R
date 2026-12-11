@@ -10,7 +10,7 @@
   roots <- character(0)
   juliaup_depot <- Sys.getenv("JULIAUP_DEPOT_PATH", unset = "")
   if (nzchar(juliaup_depot)) {
-    roots <- c(roots, juliaup_depot, file.path(juliaup_depot, "juliaup"))
+    roots <- c(juliaup_depot, file.path(juliaup_depot, "juliaup"))
   }
   depot <- Sys.getenv("JULIA_DEPOT_PATH", unset = "")
   if (nzchar(depot)) {

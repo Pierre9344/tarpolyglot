@@ -23,6 +23,16 @@ julia --project=julia/envs/example_project -e 'import Pkg; Pkg.instantiate(); Pk
 # packages do not. `juliaup add` says so and does nothing when it is already present.
 juliaup add 1.10
 
+# JuliaCall reaches R through the Julia package RCall, whose build step links against this
+# R installation. That build lives in the depot and is per Julia version, so because the
+# depot is project-local every version the pipeline uses needs RCall built here. Without
+# this, the first Julia step fails with "RCall not properly installed. Please run
+# Pkg.build("RCall")", even though nothing in the pipeline mentions RCall: release is what
+# env_default and env_project use, 1.10 is what env_version pins. Repeating it is harmless.
+for channel in release 1.10; do
+  julia +$channel -e 'import Pkg; Pkg.add("RCall"); Pkg.build("RCall")'
+done
+
 # env_default needs nothing: JuliaCall uses whatever julia is on PATH.
 echo
 echo "julia  $(julia --version)"

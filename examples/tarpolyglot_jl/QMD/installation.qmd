@@ -39,17 +39,37 @@ Adjust the version numbers to whatever you actually want to demonstrate; any two
 
 ## The Julia project this pipeline uses
 
-The `env_project` target in `_targets.R` points at a Julia **project** under `julia/envs/example_project/`: a folder holding a `Project.toml`, which lists the dependencies, and a `Manifest.toml`, which pins every resolved version. Both are committed, so the environment can be rebuilt exactly rather than re-resolved. The packages themselves are not committed (Julia keeps them in the shared depot under `~/.julia`), so install them once, before running `targets::tar_make()`:
+The `env_project` target in `_targets.R` points at a Julia **project** under `julia/envs/example_project/`: a folder holding a `Project.toml`, which lists the dependencies, and a `Manifest.toml`, which pins every resolved version. Both are committed, so the environment can be rebuilt exactly rather than re-resolved. The packages themselves are not committed, so install them once, before running `targets::tar_make()`:
 
 ```bash
 ./setup_julia_env.sh
 ```
 
-That script is the whole setup: it instantiates the project and adds the juliaup version that `env_version` pins. `./setup_julia_env.sh project` or `version` runs just one of the two, and `FORCE=1 ./setup_julia_env.sh project` discards `Manifest.toml` and re-resolves. What it runs for the project is simply:
+That script does three things, all idempotent: it instantiates the project, adds the juliaup version `env_version` pins, and builds RCall for each Julia version the pipeline uses. The first is simply:
 
 ```bash
 julia --project=julia/envs/example_project -e 'import Pkg; Pkg.instantiate()'
 ```
+
+## Why RCall has to be built here
+
+This project sets `JULIA_DEPOT_PATH` to `julia/depot` in its `.Rprofile`, so packages are installed inside the project instead of the shared depot under `~/.julia`. That is what makes the example self-contained, and it has one consequence worth knowing about.
+
+JuliaCall talks to R through the Julia package [RCall](https://github.com/JuliaInterop/RCall.jl), whose build step links against your R installation. That build result lives in the depot and is **per Julia version**. Replacing the depot therefore means RCall must be built there for every version the pipeline uses, or the first Julia step fails with a message that mentions a package the pipeline never names:
+
+```
+RCall not properly installed. Please run Pkg.build("RCall")
+```
+
+The script handles it, for `release` (what `env_default` and `env_project` use) and for `1.10` (what `env_version` pins):
+
+```bash
+for channel in release 1.10; do
+  julia +$channel -e 'import Pkg; Pkg.add("RCall"); Pkg.build("RCall")'
+done
+```
+
+Pinning a *third* Julia version in a target would need that version adding to the loop. A pipeline that leaves `JULIA_DEPOT_PATH` alone never meets this, since a normal JuliaCall install has already built RCall in `~/.julia`.
 
 `Pkg.instantiate()` installs exactly what `Manifest.toml` pins. Starting from nothing, `Pkg.add("Example")` is what created these two files: [`Example.jl`](https://github.com/JuliaLang/Example.jl) is a deliberately tiny, near-instant-to-precompile package (it exists specifically to demonstrate Julia's package system), so setting this up costs seconds, not minutes. A real project would list your pipeline's actual dependencies instead, and would commit both files exactly as this one does.
 
