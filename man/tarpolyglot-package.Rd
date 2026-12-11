@@ -4,25 +4,26 @@
 \name{tarpolyglot-package}
 \alias{tarpolyglot}
 \alias{tarpolyglot-package}
-\title{tarpolyglot: run Python, Julia, and Rust as targets pipeline steps}
+\title{tarpolyglot: run Python, Julia, Rust, and C++ as targets pipeline steps}
 \description{
 \if{html}{\figure{logo.png}{options: style='float: right' alt='logo' width='120'}}
 }
 \details{
-tarpolyglot provides target constructors that execute Python, Julia, and Rust code inside a \href{https://docs.ropensci.org/targets/}{targets} pipeline, using \pkg{reticulate} (Python), \pkg{JuliaCall} (Julia), and \pkg{rextendr} (Rust).
+tarpolyglot provides target constructors that execute Python, Julia, Rust, and C++ code inside a \href{https://docs.ropensci.org/targets/}{targets} pipeline, using \pkg{reticulate} (Python), \pkg{JuliaCall} (Julia), \pkg{rextendr} (Rust), and \pkg{Rcpp} (C++).
 
 The user-facing constructors mirror the \pkg{targets} pair:
 \itemize{
 \item \code{\link[=tar_target_py]{tar_target_py()}} / \code{\link[=tar_target_py_raw]{tar_target_py_raw()}} for Python,
 \item \code{\link[=tar_target_jl]{tar_target_jl()}} / \code{\link[=tar_target_jl_raw]{tar_target_jl_raw()}} for Julia,
-\item \code{\link[=tar_target_rs]{tar_target_rs()}} / \code{\link[=tar_target_rs_raw]{tar_target_rs_raw()}} for Rust (compiled via rextendr/extendr; see \code{vignette("rust")}).
+\item \code{\link[=tar_target_rs]{tar_target_rs()}} / \code{\link[=tar_target_rs_raw]{tar_target_rs_raw()}} for Rust (compiled via rextendr/extendr; see \code{vignette("rust")}),
+\item \code{\link[=tar_target_cpp]{tar_target_cpp()}} / \code{\link[=tar_target_cpp_raw]{tar_target_cpp_raw()}} for C++ (compiled via Rcpp; see \code{vignette("cpp")}).
 }
 
 The non-\verb{_raw} forms use non-standard evaluation on \code{name}/\code{pattern} and are meant for direct use in \verb{_targets.R}; the \verb{_raw} forms take a string \code{name} and are meant for use inside targets factories. Each constructor returns a single \code{targets} target object.
 
-A Python/Julia step may combine up to three scripts: an optional R \strong{pre-script} (prepare inputs), the required \strong{foreign script}, and an optional R \strong{post-script} (retrieve results). A Rust step has no pre-script: its \verb{#[extendr]} functions are compiled and then called from the R post-script. Output is returned either as a converted R object or as a character vector of files on disk (\code{output = "file"}).
+A Python/Julia step may combine up to three scripts: an optional R \strong{pre-script} (prepare inputs), the required \strong{foreign script}, and an optional R \strong{post-script} (retrieve results). Rust and C++ steps have no pre-script: their \verb{#[extendr]} / \verb{// [[Rcpp::export]]} functions are compiled and then called from the R post-script. Output is returned either as a converted R object or as a character vector of files on disk (\code{output = "file"}).
 
-Start with \code{vignette("get_started")} (motivation, limitations, a worked pipeline, and \code{crew}-based parallelism/isolation), then the per-language vignettes \code{vignette("python")}, \code{vignette("julia")}, and \code{vignette("rust")}.
+Start with \code{vignette("tarpolyglot")} (motivation, limitations, a worked pipeline, and \code{crew}-based parallelism/isolation), then the per-language vignettes \code{vignette("python")}, \code{vignette("julia")}, \code{vignette("rust")}, and \code{vignette("cpp")}.
 }
 \seealso{
 Useful links:

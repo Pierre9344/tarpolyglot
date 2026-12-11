@@ -11,15 +11,16 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
 ```
 
-tarpolyglot lets you run **Python**, **Julia**, and **Rust** code as ordinary steps of a [`targets`](https://docs.ropensci.org/targets/) pipeline. It adds three pairs of target constructors that mirror `targets::tar_target()` / `targets::tar_target_raw()`:
+tarpolyglot lets you run **Python**, **Julia**, **Rust**, and **C++** code as ordinary steps of a [`targets`](https://docs.ropensci.org/targets/) pipeline. It adds four pairs of target constructors that mirror `targets::tar_target()` / `targets::tar_target_raw()`:
 
 | Language | Non-standard eval (in `_targets.R`) | Raw (inside factories) | Bridge |
 |------------------|------------------|------------------|------------------|
 | Python | `tar_target_py()` | `tar_target_py_raw()` | reticulate |
 | Julia | `tar_target_jl()` | `tar_target_jl_raw()` | JuliaCall |
 | Rust | `tar_target_rs()` | `tar_target_rs_raw()` | rextendr / extendr |
+| C++ | `tar_target_cpp()` | `tar_target_cpp_raw()` | Rcpp |
 
-Every code block below is shown for illustration and **is not executed** when the vignette is built (running it would need a live Python/Julia/Rust toolchain and a `_targets.R` project). Copy the pieces into your own pipeline.
+Every code block below is shown for illustration and **is not executed** when the vignette is built (running it would need a live Python/Julia/Rust/C++ toolchain and a `_targets.R` project). Copy the pieces into your own pipeline.
 
 ## Motivation
 

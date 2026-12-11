@@ -295,4 +295,4 @@ Use `inputs` for anything that depends on upstream target values, and `glue()` o
 
 ## See also
 
-`?tar_code` and `?tar_target_path` for the argument reference, `vignette("python")` / `vignette("julia")` / `vignette("rust")` / `vignette("cpp")` for the per-language details, and `vignette("get_started")` for how the pieces fit together.
+`?tar_code` and `?tar_target_path` for the argument reference, `vignette("python")` / `vignette("julia")` / `vignette("rust")` / `vignette("cpp")` for the per-language details, and `vignette("tarpolyglot")` for how the pieces fit together.

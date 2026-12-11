@@ -11,7 +11,7 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
 ```
 
-This vignette covers running **Rust** as `targets` steps with [rextendr](https://extendr.rs/rextendr/) / [extendr](https://extendr.rs/). A Rust step is deliberately different from a Python or Julia one: there is **no live interpreter**. Instead the `#[extendr]` functions in your script are *compiled* into a dynamic library and exposed as ordinary R functions, which an R **post-script** then calls. For a gentler tour start with `vignette("get_started")`.
+This vignette covers running **Rust** as `targets` steps with [rextendr](https://extendr.rs/rextendr/) / [extendr](https://extendr.rs/). A Rust step is deliberately different from a Python or Julia one: there is **no live interpreter**. Instead the `#[extendr]` functions in your script are *compiled* into a dynamic library and exposed as ordinary R functions, which an R **post-script** then calls. For a gentler tour start with `vignette("tarpolyglot")`.
 
 Code blocks are illustrative and **not executed** when the vignette builds (compiling Rust needs a toolchain).
 
@@ -49,7 +49,7 @@ This is the recommended starting point when your Rust toolchain is already disco
 - **Robust builds in bare or `crew` worker processes.** `tar_target_rs()` puts R, `cargo`, and (on Windows) Rtools on `PATH` and sets `R_HOME` for the compilation; a plain `tar_target()` does not, so a Rust build in a fresh worker often fails to find the toolchain unless you arrange that yourself.
 - **Per-step toolchain selection** through `toolchain =`, which sets `RUSTUP_TOOLCHAIN` for that build only.
 - **File output, script tracking, and the full `tar_target_raw()` argument set** bundled in one call (`output = "file"`, `tar_target_path()`, `pattern`, `resources`, `cue`, and so on).
-- **API symmetry** with `tar_target_py()` and `tar_target_jl()`, so a polyglot pipeline reads the same way across all three languages.
+- **API symmetry** with `tar_target_py()`, `tar_target_jl()`, and `tar_target_cpp()`, so a polyglot pipeline reads the same way across all four languages.
 
 If none of those apply, the plain `tar_target()` above is simpler and gives up nothing. The rest of this vignette documents `tar_target_rs()` for when they do.
 
@@ -255,7 +255,7 @@ The other pattern helpers behave the same way, differing only in which branches 
 
 ### They fall back to the plain pattern on Python and Julia
 
-The same helpers are accepted by `tar_target_py()` and `tar_target_jl()`, where they are rewritten to the plain `targets` pattern: Python and Julia reuse a live interpreter, so there is nothing to compile and nothing to reuse. `tarpolyglot_map()` on a Python step is therefore exactly `map()`. This lets one pipeline branch every language with the same helper. The four files involved:
+The same helpers are accepted by `tar_target_py()` and `tar_target_jl()`, where they are rewritten to the plain `targets` pattern: Python and Julia reuse a live interpreter, so there is nothing to compile and nothing to reuse. `tarpolyglot_map()` on a Python step is therefore exactly `map()`. On `tar_target_cpp()` they compile the C++ library once instead, the same idea as here but for a different toolchain (see `vignette("cpp")`). This lets one pipeline branch every language with the same helper. The four files involved:
 
 `py/sq.py`:
 
@@ -432,4 +432,4 @@ Because a Rust step compiles rather than using a live interpreter:
 - **No interpreter-per-session or global-state issues.** Each step compiles and loads its own library, so different steps can freely use different crates/toolchains in the same session.
 - **Compilation cost instead of interpreter start-up.** The first build compiles the extendr crate and your code (tens of seconds); cargo caches artefacts, so re-runs are faster. To avoid recompiling in every branch, use a `tarpolyglot_*()` pattern helper (compile-once across branches); to avoid recompiling across steps, compile once with `compile_rs_lib()` and reuse it with `run_rs_step_prebuilt()` (see the sections above).
 
-See `?tar_target_rs` and `?run_rs_step` for the full argument reference, `?tarpolyglot_map`, `?compile_rs_lib`, and `?run_rs_step_prebuilt` for compile-once and library reuse, and `vignette("get_started")` for how Rust steps fit alongside Python/Julia and `crew`.
+See `?tar_target_rs` and `?run_rs_step` for the full argument reference, `?tarpolyglot_map`, `?compile_rs_lib`, and `?run_rs_step_prebuilt` for compile-once and library reuse, and `vignette("tarpolyglot")` for how Rust steps fit alongside Python/Julia and `crew`.

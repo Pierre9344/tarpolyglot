@@ -11,7 +11,7 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
 ```
 
-This vignette is the reference for running **Julia** scripts as `targets` steps with [JuliaCall](https://github.com/JuliaInterop/JuliaCall): every `tar_target_jl()` argument, how to choose the Julia install and project, and the common use cases. It mirrors `vignette("python")`: the *shape* of a Julia step is identical to a Python one, only the bridge and the environment arguments differ. For a gentler tour start with `vignette("get_started")`.
+This vignette is the reference for running **Julia** scripts as `targets` steps with [JuliaCall](https://github.com/JuliaInterop/JuliaCall): every `tar_target_jl()` argument, how to choose the Julia install and project, and the common use cases. It mirrors `vignette("python")`: the *shape* of a Julia step is identical to a Python one, only the bridge and the environment arguments differ. For a gentler tour start with `vignette("tarpolyglot")`.
 
 Code blocks are illustrative and **not executed** when the vignette builds.
 
@@ -211,7 +211,7 @@ list(
 )
 ```
 
-Run the branches in parallel by setting a `crew` controller (see `vignette("get_started")`, the "Parallelism and isolation with crew" section, which also covers `polyglot_controller(log = polyglot_log(...))` for per-step stdout/stderr log files, including a caveat specific to branching there, since every branch of a pattern shares one log file).
+Run the branches in parallel by setting a `crew` controller (see `vignette("tarpolyglot")`, the "Parallelism and isolation with crew" section, which also covers `polyglot_controller(log = polyglot_log(...))` for per-step stdout/stderr log files, including a caveat specific to branching there, since every branch of a pattern shares one log file).
 
 ## Parallel computing (Distributed, not Threads)
 
@@ -237,7 +237,7 @@ tar_target_jl(
 )
 ```
 
-`addprocs()` spawns genuine separate `julia` processes, so the same oversubscription concern from `vignette("get_started")` applies: a `crew` worker has access to every core on the machine, not a restricted slice of it, so several workers each calling `addprocs()` at once can oversubscribe the machine. Put the parallel-heavy step on `deployment = "main"` if you have more than one, or cap `n_workers` per step, for the same reason described there.
+`addprocs()` spawns genuine separate `julia` processes, so the same oversubscription concern from `vignette("tarpolyglot")` applies: a `crew` worker has access to every core on the machine, not a restricted slice of it, so several workers each calling `addprocs()` at once can oversubscribe the machine. Put the parallel-heavy step on `deployment = "main"` if you have more than one, or cap `n_workers` per step, for the same reason described there.
 
 ## Choosing the Julia install and project
 
@@ -312,7 +312,7 @@ tar_target_jl(
 
 The requested project takes priority over an ambient `JULIA_PROJECT` environment variable (e.g. one inherited by `crew` workers): it is cleared for the duration of the Julia binding, so your explicit `julia_project` (or the global environment you get when none is given) wins.
 
-> **One interpreter per session.** JuliaCall binds a single Julia per R session, so all Julia targets that run in the same session share one project and set of loaded packages. To use different projects in one pipeline, run those targets on separate `crew` workers (see `vignette("get_started")`).
+> **One interpreter per session.** JuliaCall binds a single Julia per R session, so all Julia targets that run in the same session share one project and set of loaded packages. To use different projects in one pipeline, run those targets on separate `crew` workers (see `vignette("tarpolyglot")`).
 
 ## Tracking scripts as dependencies
 

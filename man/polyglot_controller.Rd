@@ -27,7 +27,7 @@ polyglot_controller(
 A \code{crew} controller object, ready for \code{targets::tar_option_set(controller = ...)}.
 }
 \description{
-Returns a \code{\link[crew:crew_controller_local]{crew::crew_controller_local()}} tuned for pipelines that run Python or Julia steps. Because reticulate and JuliaCall embed a \strong{single interpreter per process} (see \code{vignette("get_started", package = "tarpolyglot")}), the only way to get a fresh interpreter per target, and to use different environments/versions across targets, is process-level isolation. Passing this controller to \code{\link[targets:tar_option_set]{targets::tar_option_set()}} sends targets to separate worker processes; with \code{tasks_max = 1} each worker is retired after one task, so every foreign step gets a clean interpreter that is torn down when the task finishes.
+Returns a \code{\link[crew:crew_controller_local]{crew::crew_controller_local()}} tuned for pipelines that run Python or Julia steps. Because reticulate and JuliaCall embed a \strong{single interpreter per process} (see \code{vignette("tarpolyglot", package = "tarpolyglot")}), the only way to get a fresh interpreter per target, and to use different environments/versions across targets, is process-level isolation. Passing this controller to \code{\link[targets:tar_option_set]{targets::tar_option_set()}} sends targets to separate worker processes; with \code{tasks_max = 1} each worker is retired after one task, so every foreign step gets a clean interpreter that is torn down when the task finishes.
 }
 \details{
 This is the recommended default for polyglot pipelines. Put it near the top of \verb{_targets.R}:

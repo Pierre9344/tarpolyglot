@@ -1,6 +1,6 @@
 #' A crew controller preconfigured for polyglot isolation
 #'
-#' Returns a [crew::crew_controller_local()] tuned for pipelines that run Python or Julia steps. Because reticulate and JuliaCall embed a **single interpreter per process** (see `vignette("get_started", package = "tarpolyglot")`), the only way to get a fresh interpreter per target, and to use different environments/versions across targets, is process-level isolation. Passing this controller to [targets::tar_option_set()] sends targets to separate worker processes; with `tasks_max = 1` each worker is retired after one task, so every foreign step gets a clean interpreter that is torn down when the task finishes.
+#' Returns a [crew::crew_controller_local()] tuned for pipelines that run Python or Julia steps. Because reticulate and JuliaCall embed a **single interpreter per process** (see `vignette("tarpolyglot", package = "tarpolyglot")`), the only way to get a fresh interpreter per target, and to use different environments/versions across targets, is process-level isolation. Passing this controller to [targets::tar_option_set()] sends targets to separate worker processes; with `tasks_max = 1` each worker is retired after one task, so every foreign step gets a clean interpreter that is torn down when the task finishes.
 #'
 #' This is the recommended default for polyglot pipelines. Put it near the top of `_targets.R`:
 #'

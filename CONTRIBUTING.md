@@ -24,7 +24,7 @@ External code contributions are extremely helpful in the right circumstances. He
 
 Please also follow these additional guidelines.
 
-* Respect the architecture and reasoning of the package. The vignettes (`get_started`, `python`, `julia`, `rust`, `cpp`, `scripts`) are the design documents; read the one for the language you are touching. A change to the pre/post-script contract usually touches both a constructor in `R/tar-target-*.R` and its worker in `R/run-step*.R`, so keep the two in step.
+* Respect the architecture and reasoning of the package. The vignettes (`tarpolyglot`, `python`, `julia`, `rust`, `cpp`, `scripts`) are the design documents; read the one for the language you are touching. A change to the pre/post-script contract usually touches both a constructor in `R/tar-target-*.R` and its worker in `R/run-step*.R`, so keep the two in step.
 * If possible, keep contributions small enough to easily review manually. It is okay to split up your work into multiple pull requests.
 * Format your code according to the [tidyverse style guide](https://style.tidyverse.org/). Internal functions are prefixed `.tp_` and stay unexported.
 * Regenerate the documentation with `devtools::document()`. `man/` and `NAMESPACE` are generated, so never edit them by hand. Shared argument documentation lives in `R/shared-params.R` and is pulled in with `@inheritParams tarpolyglot-shared-params`, and `README.md` is knitted from `README.Rmd` with `devtools::build_readme()`. A newly exported function also needs an entry in `_pkgdown.yml`.

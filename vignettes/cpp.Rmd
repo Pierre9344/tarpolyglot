@@ -11,7 +11,7 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
 ```
 
-This vignette covers running **C++** as `targets` steps with [Rcpp](https://www.rcpp.org/). A C++ step is deliberately different from a Python or Julia one: there is **no live interpreter**. Instead the `// [[Rcpp::export]]` tagged functions in your script are *compiled* into a shared library and exposed as ordinary R functions, which an R **post-script** then calls. This mirrors `tar_target_rs()` (see `vignette("rust")`) closely; a C++ step has no live interpreter to reuse either, so most of the same ideas apply, with a couple of additions specific to C++ covered below (extension packages, and bringing an R function into C++). For a gentler tour start with `vignette("get_started")`.
+This vignette covers running **C++** as `targets` steps with [Rcpp](https://www.rcpp.org/). A C++ step is deliberately different from a Python or Julia one: there is **no live interpreter**. Instead the `// [[Rcpp::export]]` tagged functions in your script are *compiled* into a shared library and exposed as ordinary R functions, which an R **post-script** then calls. This mirrors `tar_target_rs()` (see `vignette("rust")`) closely; a C++ step has no live interpreter to reuse either, so most of the same ideas apply, with a couple of additions specific to C++ covered below (extension packages, and bringing an R function into C++). For a gentler tour start with `vignette("tarpolyglot")`.
 
 Code blocks are illustrative and **not executed** when the vignette builds (compiling C++ needs a compiler).
 
@@ -620,4 +620,4 @@ Because a C++ step compiles rather than using a live interpreter:
 - **No interpreter per session or global state issues.** Each step compiles and loads its own library, so different steps can freely use different extension packages in the same session.
 - **Compilation cost instead of interpreter start up.** The first build compiles your code (a few seconds); to avoid recompiling in every branch, use a `tarpolyglot_*()` pattern helper (compile once across branches); to avoid recompiling across steps, compile once with `compile_cpp_lib()` and reuse it with `run_cpp_step_prebuilt()` (see the sections above).
 
-See `?tar_target_cpp` and `?run_cpp_step` for the full argument reference, `?tarpolyglot_map`, `?compile_cpp_lib`, and `?run_cpp_step_prebuilt` for compile once and library reuse, `?polyglot_log` for step logging, and `vignette("get_started")` for how C++ steps fit alongside Python/Julia/Rust and `crew`.
+See `?tar_target_cpp` and `?run_cpp_step` for the full argument reference, `?tarpolyglot_map`, `?compile_cpp_lib`, and `?run_cpp_step_prebuilt` for compile once and library reuse, `?polyglot_log` for step logging, and `vignette("tarpolyglot")` for how C++ steps fit alongside Python/Julia/Rust and `crew`.

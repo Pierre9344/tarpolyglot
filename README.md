@@ -25,9 +25,9 @@ install.packages("tarpolyglot")
 remotes::install_github("Pierre9344/tarpolyglot@dev", build_vignettes = TRUE, dependencies = TRUE)
 ```
 
-You also need a working toolchain for whichever language(s) you plan to use: Python, Julia, and/or Rust. Each is independent and only needed if you use the matching constructor (`tar_target_py()`, `tar_target_jl()`, `tar_target_rs()`). See `vignette("get_started")` for the full setup instructions (Python via reticulate/uv, Julia via [juliaup](https://github.com/JuliaLang/juliaup), Rust via [rustup](https://rust-lang.org/tools/install/): use the **GNU** toolchain on Windows so it matches R's ABI). C++ needs no separate toolchain since `Rcpp::sourceCpp()` compiles with R's own compiler, which on Windows means [Rtools](https://cran.r-project.org/bin/windows/Rtools/)).
+You also need a working toolchain for whichever language(s) you plan to use: Python, Julia, Rust, and/or C++. Each is independent and only needed if you use the matching constructor (`tar_target_py()`, `tar_target_jl()`, `tar_target_rs()`, `tar_target_cpp()`). See `vignette("tarpolyglot")` for the full setup instructions: Python via reticulate/uv, Julia via [juliaup](https://github.com/JuliaLang/juliaup), Rust via [rustup](https://rust-lang.org/tools/install/) (use the **GNU** toolchain on Windows so it matches R's ABI). C++ needs no separate language toolchain, since `Rcpp::sourceCpp()` compiles with R's own compiler, which on Windows means [Rtools](https://cran.r-project.org/bin/windows/Rtools/).
 
-## The three constructors
+## The four constructors
 
 - `tar_target_py()` / `tar_target_py_raw()`: Python, via [reticulate](https://rstudio.github.io/reticulate/).
 - `tar_target_jl()` / `tar_target_jl_raw()`: Julia, via [JuliaCall](https://github.com/JuliaInterop/JuliaCall).
@@ -127,12 +127,12 @@ targets::tar_dir({
   print(targets::tar_read(report))
 })
 #> + values dispatched
-#> ✔ values completed [0ms, 58 B]
+#> ✔ values completed [16ms, 58 B]
 #> + py_mean dispatched
-#> ✔ py_mean completed [1.1s, 94 B]
+#> ✔ py_mean completed [3.9s, 94 B]
 #> + report dispatched
 #> ✔ report completed [0ms, 71 B]
-#> ✔ ended pipeline [3.7s, 3 completed, 0 skipped]
+#> ✔ ended pipeline [6.8s, 3 completed, 0 skipped]
 #> Warning messages:
 #> 1: package 'targets' was built under R version 4.6.2 
 #> 2: 1 targets produced warnings. Run targets::tar_meta(fields = warnings, complete_only = TRUE) for the messages. 
@@ -165,9 +165,10 @@ tar_target_py(
 
 Multi-line strings work too and are dedented, so you can indent the code to line up with the surrounding `_targets.R` while Python's own block indentation is preserved. Inline code is embedded in the target's command, so `{targets}` hashes it and re-runs the step whenever you edit it (a literal file-path string is untracked unless you wrap it in `tar_target_path()`).
 
-### Julia and Rust similarity and differences
+### Constructors similarity and differences
 
-A Julia step is identical apart from the constructor and helper names: use `tar_target_jl()`, a `.jl` script, `to_jl` in the pre-script, and `jl_get()` in a post-script. A Rust step has no pre-script: compile `#[extendr]` functions and call them from the post-script. For Rust in particular, a plain `tar_target()` calling `rextendr::rust_source()` is often enough; `tar_target_rs()` mainly adds toolchain and `crew`-worker build setup plus API symmetry (see `vignette("rust")`).
+A Julia step is identical apart from the constructor and helper names: use `tar_target_jl()`, a `.jl` script, `to_jl` in the pre-script, and `jl_get()` in a post-script.
+A Rust or C++ step has no pre-script: compile the exported functions (`#[extendr]` for Rust, `// [[Rcpp::export]]` for C++) and call them from the post-script. For either language a plain `tar_target()` calling `rextendr::rust_source()` or `Rcpp::sourceCpp()` is often enough; `tar_target_rs()` and `tar_target_cpp()` mainly add build setup that survives a bare or `crew` worker process, compiling the library only once across branches through the `tarpolyglot_*()` pattern helpers, and API symmetry (see `vignette("rust")` and `vignette("cpp")`). C++ is the easier of the two to start with, since `sourceCpp()` uses the same compiler R already needs to build any source package, so there is no separate toolchain to install.
 
 ## Why use `{tarpolyglot}` instead of calling the toolchains directly
 
@@ -210,11 +211,12 @@ The two therefore suit different starting points. T is attractive when a polyglo
 
 ## Where to go next
 
-- `vignette("get_started")`: installation and a first pipeline, plus `crew`-based parallelism and per-step isolation (running foreign steps on their own controller while ordinary R targets stay on the main process or a different controller), and the limitations to know before building a large pipeline (one interpreter per session, what can be returned, and more).
+- `vignette("tarpolyglot")`: installation and a first pipeline, plus `crew`-based parallelism and per-step isolation (running foreign steps on their own controller while ordinary R targets stay on the main process or a different controller), and the limitations to know before building a large pipeline (one interpreter per session, what can be returned, and more).
 - `vignette("python")`: Python steps in depth: the three-script model, object vs file output, dynamic branching, and choosing an environment.
 - `vignette("julia")`: the same for Julia (`julia_version`, `julia_project`, `julia_packages`).
 - `vignette("rust")`: Rust steps via rextendr/extendr.
-- `tar_target_py()`, `tar_target_jl()`, `tar_target_rs()` for their respective documentations.
+- `vignette("cpp")`: C++ steps via Rcpp, including compile-once library reuse across branches, Rcpp extension packages, and calling an R function from C++.
+- `tar_target_py()`, `tar_target_jl()`, `tar_target_rs()`, `tar_target_cpp()` for their respective documentations.
 
 ## AI Disclosure
 
