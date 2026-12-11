@@ -60,8 +60,37 @@ test_that("toolchain_check() validates the toolchains argument", {
 })
 
 test_that(".tp_juliaup_installed returns NULL when there is no juliaup depot", {
-  withr::local_envvar(JULIA_DEPOT_PATH = withr::local_tempdir())
+  # Every root .tp_juliaup_roots() searches has to be empty for this to mean
+  # anything: the user home is one of them, so a developer machine with juliaup
+  # installs would otherwise make this fail for the right reason.
+  home <- withr::local_tempdir()
+  withr::local_envvar(
+    USERPROFILE = home,
+    HOME = home,
+    JULIAUP_DEPOT_PATH = NA,
+    JULIA_DEPOT_PATH = withr::local_tempdir()
+  )
   expect_null(.tp_juliaup_installed())
+})
+
+test_that(".tp_juliaup_installed finds the user-home juliaup when JULIA_DEPOT_PATH points elsewhere", {
+  # Companion to the .tp_juliaup_home() regression test: what the check command
+  # reports must match what a julia_version would actually resolve to, so a
+  # project-local package depot must not hide the installs from the report.
+  home <- withr::local_tempdir()
+  dir.create(
+    file.path(home, ".julia", "juliaup", "julia-1.10.11+0.x64", "bin"),
+    recursive = TRUE
+  )
+  withr::local_envvar(
+    USERPROFILE = home,
+    HOME = home,
+    JULIAUP_DEPOT_PATH = NA,
+    JULIA_DEPOT_PATH = withr::local_tempdir()
+  )
+  found <- .tp_juliaup_installed()
+  expect_s3_class(found, "data.frame")
+  expect_identical(found$version, "1.10.11")
 })
 
 test_that(".tp_report_versions returns NULL (nothing to add) when versions is NULL/empty", {

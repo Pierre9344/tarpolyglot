@@ -1,23 +1,53 @@
 # Configure the JuliaCall / Julia binding for the current R session. Like reticulate, JuliaCall binds a single Julia per session, so this runs once at the start of each Julia step worker (see run_jl_step()).
 
-# Resolve a Julia version (e.g. "1.11") to a juliaup install's bin directory. juliaup keeps versions under <depot>/juliaup/julia-<version>+<build>/bin, where <depot> is $JULIA_DEPOT_PATH or ~/.julia. Returns the highest match.
+# Directories that may hold juliaup's Julia installs, in the order they are searched. juliaup keeps versions as <root>/julia-<version>+<build>/bin.
+#
+# Three roots, because the juliaup depot and the Julia *package* depot are not the same thing and are set by different variables:
+#   JULIAUP_DEPOT_PATH  juliaup's own setting, so it wins when present. Accepted both as the juliaup folder itself and as a depot containing one, since both spellings are in use.
+#   JULIA_DEPOT_PATH    kept for setups that do keep juliaup under the package depot. First entry only, matching how Julia itself treats the list's head as the writable depot.
+#   <user home>/.julia  juliaup's actual default, and the reason this is not simply derived from JULIA_DEPOT_PATH: pointing that variable at a project-local depot (ordinary practice, and what CI caching does) does NOT move juliaup's installs, so a version would stop resolving even though `juliaup add` had installed it.
+.tp_juliaup_roots <- function() {
+  roots <- character(0)
+  juliaup_depot <- Sys.getenv("JULIAUP_DEPOT_PATH", unset = "")
+  if (nzchar(juliaup_depot)) {
+    roots <- c(roots, juliaup_depot, file.path(juliaup_depot, "juliaup"))
+  }
+  depot <- Sys.getenv("JULIA_DEPOT_PATH", unset = "")
+  if (nzchar(depot)) {
+    entry <- strsplit(depot, .Platform$path.sep, fixed = TRUE)[[1]][1]
+    if (!is.na(entry) && nzchar(entry)) {
+      roots <- c(roots, file.path(entry, "juliaup"))
+    }
+  }
+  unique(c(roots, file.path(.tp_user_home(), ".julia", "juliaup")))
+}
+
+# Resolve a Julia version (e.g. "1.11") to a juliaup install's bin directory. Searches the roots above in order and returns the highest match from the first root that has one.
 .tp_juliaup_home <- function(version) {
-  depot <- Sys.getenv(
-    "JULIA_DEPOT_PATH",
-    unset = file.path(.tp_user_home(), ".julia")
-  )
-  # JULIA_DEPOT_PATH may be a list; take the first entry.
-  depot <- strsplit(depot, .Platform$path.sep, fixed = TRUE)[[1]][1]
-  root <- file.path(depot, "juliaup")
-  hits <- Sys.glob(file.path(root, paste0("julia-", version, "*"), "bin"))
+  roots <- .tp_juliaup_roots()
+  hits <- character(0)
+  for (root in roots) {
+    hits <- Sys.glob(file.path(root, paste0("julia-", version, "*"), "bin"))
+    if (length(hits)) {
+      break
+    }
+  }
   if (length(hits) == 0L) {
-    installed <- basename(dirname(Sys.glob(file.path(root, "julia-*", "bin"))))
+    installed <- unique(basename(dirname(Sys.glob(
+      file.path(roots, "julia-*", "bin")
+    ))))
     stop(
       "No juliaup Julia matching version '",
       version,
       "' under ",
-      root,
-      if (length(installed)) paste0(". Installed: ", paste0(installed)) else "",
+      paste(roots, collapse = ", "),
+      # One collapsed list, not one ". Installed: " per build: paste0() over a
+      # vector returns a vector, which stop() would concatenate end to end.
+      if (length(installed)) {
+        paste0(". Installed: ", paste(installed, collapse = ", "))
+      } else {
+        ""
+      },
       ". Install it with `juliaup add ",
       version,
       "`, or set `julia_home` explicitly.",

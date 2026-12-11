@@ -4,8 +4,22 @@
 # test-integration-julia.R.
 
 # Build a fake juliaup depot containing the given build directory names.
+#
+# The user home is pointed at an empty directory for the duration, and
+# JULIAUP_DEPOT_PATH unset, because .tp_juliaup_roots() searches both in
+# addition to JULIA_DEPOT_PATH. Without that, whichever Julia versions the
+# machine running the tests happens to have under ~/.julia/juliaup could satisfy
+# a lookup these tests expect to fail, or appear in the "Installed:" list.
 fake_depot <- function(builds) {
-  depot <- withr::local_tempdir(.local_envir = parent.frame())
+  env <- parent.frame()
+  home <- withr::local_tempdir(.local_envir = env)
+  withr::local_envvar(
+    USERPROFILE = home,
+    HOME = home,
+    JULIAUP_DEPOT_PATH = NA,
+    .local_envir = env
+  )
+  depot <- withr::local_tempdir(.local_envir = env)
   for (b in builds) {
     dir.create(file.path(depot, "juliaup", b, "bin"), recursive = TRUE)
   }
@@ -54,6 +68,82 @@ test_that(".tp_juliaup_home uses only the first entry of a multi-value JULIA_DEP
     )
   )
   expect_match(.tp_juliaup_home("1.11"), "julia-1.11.2", fixed = TRUE)
+})
+
+test_that(".tp_juliaup_home finds the user-home juliaup when JULIA_DEPOT_PATH points elsewhere", {
+  # Regression test. Pointing JULIA_DEPOT_PATH at a project-local package depot
+  # is ordinary Julia practice, and is what CI caching does, but it does not
+  # move juliaup's installs: those stay under ~/.julia/juliaup. Resolving only
+  # against JULIA_DEPOT_PATH therefore failed with "No juliaup Julia matching
+  # version" on a machine where `juliaup add` had installed that very version.
+  home <- withr::local_tempdir()
+  dir.create(
+    file.path(home, ".julia", "juliaup", "julia-1.10.11+0.x64", "bin"),
+    recursive = TRUE
+  )
+  project_depot <- withr::local_tempdir() # packages only, no juliaup/ inside
+  withr::local_envvar(
+    USERPROFILE = home,
+    HOME = home,
+    JULIAUP_DEPOT_PATH = NA,
+    JULIA_DEPOT_PATH = project_depot
+  )
+  expect_match(.tp_juliaup_home("1.10"), "julia-1.10.11", fixed = TRUE)
+})
+
+test_that(".tp_juliaup_home prefers JULIAUP_DEPOT_PATH over the other roots", {
+  # juliaup's own variable is authoritative when set, so a build found there
+  # wins even though JULIA_DEPOT_PATH also has a juliaup/ folder.
+  depot <- fake_depot("julia-1.10.11+0.x64")
+  juliaup <- withr::local_tempdir()
+  dir.create(file.path(juliaup, "julia-1.10.99+0.x64", "bin"), recursive = TRUE)
+  withr::local_envvar(
+    JULIA_DEPOT_PATH = depot,
+    JULIAUP_DEPOT_PATH = juliaup
+  )
+  expect_match(.tp_juliaup_home("1.10"), "julia-1.10.99", fixed = TRUE)
+})
+
+test_that(".tp_juliaup_home accepts a JULIAUP_DEPOT_PATH that contains juliaup/", {
+  # Both spellings are in use: the variable may name the juliaup folder itself
+  # or a depot holding one, so each is tried.
+  outer <- withr::local_tempdir()
+  dir.create(
+    file.path(outer, "juliaup", "julia-1.11.2+0.x64", "bin"),
+    recursive = TRUE
+  )
+  withr::local_envvar(
+    JULIA_DEPOT_PATH = NA,
+    JULIAUP_DEPOT_PATH = outer
+  )
+  expect_match(.tp_juliaup_home("1.11"), "julia-1.11.2", fixed = TRUE)
+})
+
+test_that(".tp_juliaup_home names every root it searched when nothing matches", {
+  # The error has to say where it looked, otherwise a project-local depot makes
+  # the failure unreadable: the version is installed, just not where it looked.
+  depot <- fake_depot(character(0))
+  withr::local_envvar(JULIA_DEPOT_PATH = depot)
+  err <- tryCatch(
+    .tp_juliaup_home("1.11"),
+    error = function(e) conditionMessage(e)
+  )
+  expect_match(err, depot, fixed = TRUE)
+  expect_match(err, ".julia", fixed = TRUE)
+})
+
+test_that(".tp_juliaup_roots puts JULIAUP_DEPOT_PATH first and the user home last", {
+  home <- withr::local_tempdir()
+  withr::local_envvar(
+    USERPROFILE = home,
+    HOME = home,
+    JULIA_DEPOT_PATH = "/tp/fake/depot",
+    JULIAUP_DEPOT_PATH = "/tp/fake/juliaup"
+  )
+  roots <- .tp_juliaup_roots()
+  expect_identical(roots[[1]], "/tp/fake/juliaup")
+  expect_match(roots[[length(roots)]], ".julia", fixed = TRUE)
+  expect_true(any(grepl("/tp/fake/depot", roots, fixed = TRUE)))
 })
 
 test_that(".tp_bind_julia clears an ambient JULIA_PROJECT while binding, then restores it", {

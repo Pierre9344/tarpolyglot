@@ -307,12 +307,17 @@
 # reported) marks the matching row as the default. Returns NULL if there is
 # no juliaup depot to enumerate.
 .tp_juliaup_installed <- function(resolved_version = NULL) {
-  depot <- Sys.getenv(
-    "JULIA_DEPOT_PATH",
-    unset = file.path(.tp_user_home(), ".julia")
-  )
-  depot <- strsplit(depot, .Platform$path.sep, fixed = TRUE)[[1]][1]
-  hits <- Sys.glob(file.path(depot, "juliaup", "julia-*", "bin"))
+  # Same roots, in the same order, as .tp_juliaup_home() resolves against, so
+  # what this reports is what a julia_version would actually select. Listing
+  # only the JULIA_DEPOT_PATH entry would report "no juliaup depot" on a machine
+  # that has one, whenever that variable points at a project-local depot.
+  hits <- character(0)
+  for (root in .tp_juliaup_roots()) {
+    hits <- Sys.glob(file.path(root, "julia-*", "bin"))
+    if (length(hits)) {
+      break
+    }
+  }
   if (!length(hits)) {
     return(NULL)
   }

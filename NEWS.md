@@ -1,5 +1,9 @@
 # tarpolyglot (development version)
 
+### Bug fixes
+
+* `julia_version` now resolves when `JULIA_DEPOT_PATH` points somewhere other than the user's home depot. juliaup keeps its Julia installs under `~/.julia/juliaup` and is not relocated by `JULIA_DEPOT_PATH`, so pointing that variable at a project-local package depot, ordinary Julia practice and what CI caching does, made `tar_target_jl(julia_version = "1.10")` fail with "No juliaup Julia matching version '1.10'" on a machine where `juliaup add 1.10` had in fact installed it. The lookup now searches `JULIAUP_DEPOT_PATH` (juliaup's own setting, accepted both as the juliaup folder and as a depot containing one), then the `JULIA_DEPOT_PATH` entry as before, then `~/.julia/juliaup`, and the error names every directory it searched. `toolchain_check()`'s Julia version listing uses the same roots, so what it reports is what a `julia_version` would actually select.
+
 # tarpolyglot 0.3.0
 
 ### New features
