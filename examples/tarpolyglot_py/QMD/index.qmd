@@ -1,0 +1,40 @@
+---
+title: "tarpolyglot_py"
+---
+
+## What this is
+
+`tarpolyglot_py` is a worked example of running **Python** inside a [`targets`](https://docs.ropensci.org/targets/) pipeline with [tarpolyglot](https://github.com/Pierre9344/tarpolyglot)'s `tar_target_py()`. It uses the [palmerpenguins](https://allisonhorst.github.io/palmerpenguins/) dataset (a small, well-known measurements table) so the computations stay simple, and every `_targets.R` target maps to one thing this page series explains:
+
+* **[Installation](installation.qmd)**: the R and Python packages needed, and how the three example Python environments (`venv`, `uv`, `poetry`) used by the pipeline were created.
+* **[The pipeline](pipeline.qmd)**: how data moves from R to Python and back, the different ways to get a result out of a step (an R object or a file on disk), and the different ways to supply a step's code (a script file or inline `tar_code()`).
+
+## Running it yourself
+
+From this project's root directory (the one containing `_targets.R`):
+
+```r
+targets::tar_make()
+```
+
+`.Rprofile` points `targets` at this project's store (`_targets/`) via an explicit `_targets.yaml`, so `targets::tar_read()` / `targets::tar_load()` work the same way from an interactive R session, from a background job, or from an R chunk in any of these `.qmd` pages -- they all start with the working directory already at the project root (see the comment at the top of `.Rprofile`).
+
+## The pipeline at a glance
+
+```{r}
+#| message: false
+library(targets)
+knitr::kable(
+  tar_manifest(fields = c("name", "description")),
+  col.names = c("Target", "Demonstrates")
+)
+```
+
+See [the pipeline page](pipeline.qmd) for what each group of targets is showing.
+
+## The dependency graph
+
+```{r}
+#| message: false
+tar_visnetwork(label = "branches")
+```

@@ -1,0 +1,47 @@
+---
+title: "Installation"
+---
+
+Unlike `tarpolyglot_py` / `tarpolyglot_jl`, there is no per-step **environment** to build here (see [the pipeline page](pipeline.qmd), "No environment to choose"). This page has just the R packages and the Rust toolchain, installed once. The `bash`/`r` blocks below are shown for reference, not executed when this page renders.
+
+## R packages
+
+```r
+install.packages(c("targets", "rextendr", "glue", "quarto", "palmerpenguins"))
+
+# tarpolyglot itself, from GitHub: https://github.com/Pierre9344/tarpolyglot
+# install.packages("remotes")
+remotes::install_github("Pierre9344/tarpolyglot", build_vignettes = TRUE, dependencies = TRUE)
+```
+
+[`rextendr`](https://extendr.rs/rextendr/) (and [extendr](https://extendr.rs/) underneath it) is the R ↔ Rust bridge `tar_target_rs()` is built on; `glue` is only needed for the `script_inline_glue` target (see [the pipeline page](pipeline.qmd)).
+
+## The Rust toolchain: rustup
+
+Install Rust with [rustup](https://rust-lang.org/tools/install/):
+
+```bash
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh   # macOS/Linux
+# winget install Rustlang.Rustup                                  # Windows
+```
+
+**On Windows, use the GNU toolchain**, so it matches R's own mingw ABI (the MSVC default toolchain will not link against R):
+
+```bash
+rustup toolchain install stable-x86_64-pc-windows-gnu
+rustup default stable-x86_64-pc-windows-gnu
+```
+
+If you would rather keep MSVC as your Rust default and only switch for R, skip `rustup default` and instead pass `toolchain = "stable-x86_64-pc-windows-gnu"` to each `tar_target_rs()` call, exactly as this project's `_targets.R` does (`tc <- "stable-x86_64-pc-windows-gnu"`, forwarded to every Rust target).
+
+## Check it works
+
+```r
+install.packages("rextendr")
+rextendr::rust_source(code = "#[extendr] fn double(x: f64) -> f64 { x * 2.0 }")
+double(21)   # 42
+```
+
+`tar_target_rs()` (via `run_rs_step()`) additionally puts R, `cargo`, and (on Windows) Rtools on `PATH` for the build itself, so a Rust step usually compiles even in a bare `crew` worker that has neither on its own `PATH` -- the toolchain above still has to be installed somewhere on the machine, just not necessarily pre-wired into every worker's environment.
+
+See `vignette("rust", package = "tarpolyglot")` for the full reference.

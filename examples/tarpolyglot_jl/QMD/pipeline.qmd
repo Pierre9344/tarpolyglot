@@ -1,0 +1,242 @@
+---
+title: "The pipeline"
+---
+
+```{r}
+#| message: false
+library(targets)
+```
+
+Every target below is defined in [`_targets.R`](https://github.com/Pierre9344/tarpolyglot) at the project root. This page groups them by what they demonstrate, in the order [`vignette("julia", package = "tarpolyglot")`](https://pierre9344.github.io/tarpolyglot/articles/julia.html) covers the same ground, so read that vignette alongside this page for the full argument reference.
+
+## Choosing the Julia install and project
+
+Three targets run related scripts against a different Julia environment each time, and report back which one actually ran. See [Installation](installation.qmd) for how `julia/envs/example_project` was built.
+
+```{r}
+tar_load(c(env_default, env_version))
+knitr::kable(rbind(
+  cbind(target = "env_default (Julia on PATH)", env_default),
+  cbind(target = "env_version (julia_version = '1.10')", env_version)
+), row.names = FALSE)
+```
+
+`env_project` additionally activates a **project** (`julia_project`) and loads a package from it (`julia_packages = "Example"`) before the script runs, which is why its script can call `Example.domath()`:
+
+```{r}
+tar_read(env_project)
+```
+
+```r
+# from _targets.R
+tar_target_jl(
+  name = env_project,
+  script = "julia/scripts/which_julia_project.jl",
+  ...
+  julia_project = "julia/envs/example_project",
+  julia_packages = "Example"
+)
+```
+
+Unlike Python (three competing environment-manager tools: `venv`/`uv`/`poetry`), Julia only has one axis to manage packages on (a project's `Project.toml`) and one to manage versions on (juliaup); `julia_version` and `julia_project`/`julia_packages` compose freely because they address different concerns.
+
+::: {.callout-warning}
+## A gotcha: only the *first* environment in a session takes effect
+
+While building this example, requesting `julia_version = "1.10"` for one target right after another target had already started Julia 1.12 **in the same R process** silently kept running 1.12 -- no error, no warning, just the wrong version. The cause: JuliaCall (like reticulate for Python) binds exactly **one** Julia per R session, fixed by whichever `julia_setup()` call happens first; a later request for a different version or project has nothing left to configure.
+
+Each of `env_default`, `env_version`, and `env_project` therefore runs on its **own `crew` worker** (`deployment = "worker"` in `_targets.R`): that gives each one a genuinely fresh R process, and so a fresh Julia. This is not optional polish here -- without it, two of these three targets would silently report the same environment. See `vignette("get_started", package = "tarpolyglot")`, "Parallelism and isolation with crew".
+:::
+
+## Moving data from R to Julia and back
+
+Conversion between R and Julia objects is handled by JuliaCall; see its [README](https://github.com/JuliaInterop/JuliaCall) for the general conversion rules. One conversion is worth calling out specifically: an R `data.frame` pushed to Julia arrives as an actual [`DataFrames.DataFrame`](https://dataframes.juliadata.org/), automatically -- `to_jl <- list(df = df)` on the R side is enough for `df` to already support column access like `df.species` on the Julia side, with no `Pkg.add` or `using DataFrames` needed in your own script (JuliaCall depends on `DataFrames` itself, for exactly this conversion).
+
+### R → Julia: the pre-script and `to_jl`
+
+There is exactly one mechanism for handing data to Julia: the **pre-script** assigns a named list called `to_jl`, and tarpolyglot pushes every element into Julia's `Main` module (via `JuliaCall::julia_assign()`) before your script runs. `inputs` decides *what's available to name* in the pre-script; `to_jl` decides *what actually crosses over*.
+
+```r
+# R/pre_push_penguins.R  (inputs = c(df = "penguins"))
+to_jl <- list(df = df)
+```
+
+::: {.callout-tip}
+## In contrast to Python: missing values just work
+
+The `tarpolyglot_py` example has a callout here about R integer columns with `NA` silently corrupting on the Python side. Julia does not have that problem: `body_mass_g` (an R integer column with 2 missing measurements) arrives in Julia as a `Vector` with `eltype` `Union{Missing, Int64}`, with real Julia `missing` values in the right places -- `count(ismissing, df.body_mass_g)` correctly reports `2`. `missing` propagates through arithmetic the way `NA` does in R (so `mean(df.body_mass_g)` would itself be `missing`; use `mean(skipmissing(df.body_mass_g))`, as `julia/scripts/summary_stats.jl` does implicitly by filtering per species first). No integer-vs-double distinction to worry about here.
+:::
+
+### Julia → R: `retrieve` or a post-script
+
+Two ways to read a result back, depending on whether you need to reshape it.
+
+**`retrieve`**: pulls one or more Julia variables directly, with no post-script at all. Use this when the Julia variable is already the value you want.
+
+```{r}
+tar_read(jl_retrieve)
+```
+
+```r
+# from _targets.R
+tar_target_jl(
+  name = jl_retrieve,
+  ...
+  script = tar_code("result = sum(df.bill_length_mm) / length(df.bill_length_mm)"),
+  retrieve = "result"     # no post_script needed
+)
+```
+
+**A post-script**: runs after the Julia script, with `jl_get(name)` (a shortcut for `JuliaCall::julia_eval(name)`) and `jl_call` (an alias of `JuliaCall::julia_call()`) available -- JuliaCall has no `py`-style proxy object, so `jl_get()` is the one way to read a variable back. Its last expression becomes the target's value, so you can reshape a Julia result into whatever R structure you actually want (here, a `Dict` of `Dict`s into a tidy `data.frame`):
+
+```{r}
+tar_read(script_file)
+```
+
+```r
+# R/post_result_df.R
+res <- jl_get("result")
+data.frame(
+  species = names(res),
+  do.call(rbind, lapply(res, function(x) as.data.frame(x, stringsAsFactors = FALSE))),
+  row.names = NULL
+)
+```
+
+## Extracting results: files vs R objects
+
+By default a step returns a converted **R object** (`output = "object"`, the default) -- every example above does this. When the Julia script writes to disk instead (a CSV, a model, a plot), set `output = "file"`: the post-script returns the path(s), and `targets` tracks them by content hash, the same way it tracks any `format = "file"` target. A step is not limited to a single file: `jl_file` writes one CSV **per species** and returns all three paths at once.
+
+```{r}
+csv_paths <- tar_read(jl_file)
+csv_paths
+readLines(csv_paths[1])
+```
+
+```julia
+# julia/scripts/write_csv.jl
+using DelimitedFiles
+
+mkpath("julia_outputs")
+for sp in unique(df.species)
+    mask = df.species .== sp
+    path = "julia_outputs/penguins_$(sp).csv"
+    # ... write the matching rows to `path` ...
+    push!(out_paths, path)
+end
+```
+
+```r
+# R/post_files.R
+jl_get("out_paths")   # a character vector: one path per species
+```
+
+```r
+# from _targets.R
+tar_target_jl(
+  name = jl_file,
+  script = "julia/scripts/write_csv.jl",
+  ...
+  post_script = "R/post_files.R",
+  output = "file"
+)
+```
+
+Use file mode for anything that does not round-trip cleanly through conversion (large arrays, fitted models, non-convertible objects): write it in one step, read it back explicitly in the next step's pre-script.
+
+## Scripts or inline code
+
+Three targets compute (almost) the same thing three different ways.
+
+**A script file**, with R pre/post script files (`script_file`, shown above): the normal choice for anything beyond a couple of lines.
+
+**Fully inline**, with [`tar_code()`](https://pierre9344.github.io/tarpolyglot/reference/tar_code.html): no `.jl`/`.R` files at all. Handy for a one- or two-line step where a separate file would be more ceremony than code.
+
+```{r}
+tar_read(script_inline)
+```
+
+```r
+tar_target_jl(
+  name = script_inline,
+  inputs = c(df = "penguins"),
+  pre_script  = tar_code({ to_jl <- list(df = df) }),
+  script      = tar_code("result = round(sum(df.body_mass_g) / length(df.body_mass_g), digits = 1)"),
+  post_script = tar_code({ data.frame(mean_body_mass_g = jl_get("result")) })
+)
+```
+
+**Inline code assembled with `glue()`**: `tar_code()` accepts anything that evaluates to a single string, so you can build that string with [`glue::glue()`](https://glue.tidyverse.org/) to bake an R-side value straight into the Julia source text.
+
+```{r}
+tar_read(script_inline_glue)
+```
+
+```r
+# from _targets.R
+measurement_col <- "flipper_length_mm"
+inline_code <- glue::glue(
+  "result = round(sum(df.{measurement_col}) / length(df.{measurement_col}), digits = 1)"
+)
+
+tar_target_jl(
+  name = script_inline_glue,
+  ...
+  script = tar_code(inline_code)
+)
+```
+
+::: {.callout-important}
+## `glue()` runs when the pipeline's DAG is built, not per run
+
+`glue::glue()` here is evaluated **once**, at the moment `_targets.R` is *sourced* to build the pipeline's dependency graph -- which happens on every `tar_make()`, but it is not part of any target's own execution, and it is not re-evaluated per dynamic branch. It can only see values that already exist in the R session building `_targets.R` (like the `measurement_col <- "flipper_length_mm"` above); it has no access to upstream target *values*, which only exist once the pipeline actually runs. If you need the Julia code to vary with the *data*, that is exactly what `inputs` + the pre-script's `to_jl` are for (see "Moving data", above) -- `glue()` is for baking in a constant you already know when you write `_targets.R`, not for passing data through the pipeline.
+:::
+
+## Dynamic branching
+
+`inputs` are real `targets` dependencies, so a `pattern` branches them like any other target -- here, one Julia call per species:
+
+```{r}
+tar_read(jl_branch)
+```
+
+```r
+# from _targets.R
+tar_target(species_split, split(penguins, penguins$species), iteration = "list"),
+
+tar_target_jl(
+  name = jl_branch,
+  script = "julia/scripts/branch_species.jl",
+  inputs = c(species_df = "species_split"),
+  pre_script = "R/pre_push_species.R",
+  post_script = "R/post_branch.R",
+  pattern = map(species_split),
+  iteration = "list"
+)
+```
+
+Each branch runs on its own `crew` worker, so the three species are processed in parallel.
+
+## Parallel computing (Distributed, not Threads)
+
+Julia's native `Threads.@threads` multi-threading does **not** work through JuliaCall: `Threads.nthreads()` reports `1` from a `run_jl_step()` session regardless of the `JULIA_NUM_THREADS` environment variable, confirmed set both to a fixed number and to `"auto"` before `JuliaCall::julia_setup()` runs -- a limitation of how JuliaCall embeds Julia, not something `tar_target_jl()` or `deployment` can work around. `Distributed`, Julia's process-based parallelism, works correctly instead, confirmed both in the main session and inside a real `crew` worker. `jl_parallel` computes a z-score over `body_mass_g` with `addprocs()` + `pmap()`:
+
+```{r}
+tar_read(jl_parallel)   # mean_z ~ 0, sd_z = 1: a correct z-score
+```
+
+```r
+# from _targets.R
+tar_target(n_workers, 4L),
+
+tar_target_jl(
+  name = jl_parallel,
+  script = "julia/scripts/parallel_zscore.jl",
+  inputs = c(x = "body_mass_g", n_workers = "n_workers"),
+  pre_script = "R/pre_push_parallel.R",
+  retrieve = "result",
+  deployment = "main"
+)
+```
+
+`jl_parallel` is kept on `deployment = "main"`. `addprocs()` spawns genuine separate `julia` processes, and a `crew` worker sees every core on the machine, not a restricted slice of it, so several workers each calling `addprocs()` at once can genuinely oversubscribe the machine. `targets` only ever builds one `main`-deployed target at a time, so a pipeline with more than one `Distributed`-heavy step never runs them concurrently against each other, while ordinary worker-deployed steps (like the rest of this pipeline) keep running alongside it. See `vignette("julia")`, "Parallel computing (Distributed, not Threads)", for the full write-up.

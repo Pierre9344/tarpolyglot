@@ -1,0 +1,227 @@
+---
+title: "The pipeline"
+---
+
+```{r}
+#| message: false
+library(targets)
+```
+
+Every target below is defined in [`_targets.R`](https://github.com/Pierre9344/tarpolyglot) at the project root. This page groups them by what they demonstrate, in the order [`vignette("rust", package = "tarpolyglot")`](https://pierre9344.github.io/tarpolyglot/articles/rust.html) covers the same ground, so read that vignette alongside this page for the full argument reference -- most of what follows is that vignette turned into a running pipeline.
+
+## No environment to choose
+
+`tarpolyglot_py` / `tarpolyglot_jl` each start with a "choosing the environment" section: several targets pointing at a different interpreter/version/project. There is no equivalent here. A Rust step has no live interpreter at all -- `script` is *compiled*, once, into a dynamic library that is loaded into R, and there is nothing analogous to a Python virtualenv or a Julia project to select between. The closest thing is `toolchain`, which selects a **rustup toolchain** for the build (not a package set):
+
+```r
+tc <- "stable-x86_64-pc-windows-gnu"   # from _targets.R; see Installation
+```
+
+Because compilation, not interpretation, is the cost here, isolating steps into separate `crew` workers is about **parallelising builds**, not correctness -- contrast `tarpolyglot_py`/`tarpolyglot_jl`, where separate workers are required for correctness (one interpreter per session).
+
+## Crate dependencies and build options
+
+`dependencies` adds crates to the compiled library's `Cargo.toml`; `features` enables optional [extendr_api](https://extendr.rs/) build features (`"ndarray"`, `"faer"`, `"serde"`, `"either"`, `"num-complex"`); `profile` selects the Cargo build profile (`"dev"`, `"release"`, or `"perf"`). `deps_features_demo` uses a real dependency ([`serde_json`](https://docs.rs/serde_json/)) to build a JSON string, plus the `"serde"` extendr feature and an explicit `profile = "dev"`:
+
+```{r}
+tar_read(deps_features_demo)
+```
+
+```rust
+# rust/scripts/summarize_json.rs
+use serde_json::json;
+
+#[extendr]
+fn summarize_json(x: Vec<f64>) -> String {
+    let n = x.len() as f64;
+    let mean = x.iter().sum::<f64>() / n;
+    let sd = (x.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / n).sqrt();
+    json!({ "n": n, "mean": mean, "sd": sd }).to_string()
+}
+```
+
+```r
+# from _targets.R
+tar_target_rs(
+  name = deps_features_demo,
+  script = "rust/scripts/summarize_json.rs",
+  inputs = c(body_mass_g = "body_mass_g"),
+  post_script = "R/post_summarize.R",
+  dependencies = list(serde_json = "1"),
+  features = "serde",
+  profile = "dev",
+  toolchain = tc
+)
+```
+
+## Compile once across branches
+
+Plain `map()` recompiles the crate in **every** branch -- a Rust step has no live interpreter to reuse, so each branch runs `cargo` from scratch. [`tarpolyglot_map()`](https://pierre9344.github.io/tarpolyglot/reference/tarpolyglot_map.html) instead compiles the crate **once**, in a companion target (`rs_branch_rust_lib`, visible on [the dependency graph](index.qmd)), and every branch just reloads that compiled library. `rs_branch_plain` is the same script under plain `map()`, kept purely to make the difference measurable:
+
+```r
+# from _targets.R
+tar_target_rs(
+  name = rs_branch,
+  script = "rust/scripts/mean_mass.rs",
+  inputs = c(x = "body_mass_by_species"),
+  post_script = "R/post_mean_mass.R",
+  pattern = tarpolyglot_map(body_mass_by_species),   # compiles ONCE
+  iteration = "list"
+)
+
+tar_target_rs(
+  name = rs_branch_plain,
+  script = "rust/scripts/mean_mass.rs",               # the SAME script
+  ...
+  pattern = map(body_mass_by_species),                # recompiles per branch
+  iteration = "list"
+)
+```
+
+Both produce the same three numbers (one mean `body_mass_g` per species):
+
+```{r}
+tar_read(rs_branch)
+tar_read(rs_branch_plain)
+```
+
+The timing tells the real story. `tar_meta()`'s `seconds` field shows how long each target actually took to build:
+
+```{r}
+m <- tar_meta(fields = c("name", "type", "seconds"))
+knitr::kable(
+  m[m$name %in% c("rs_branch_rust_lib", "rs_branch", "rs_branch_plain"),
+    c("name", "type", "seconds")],
+  row.names = FALSE
+)
+```
+
+`rs_branch_rust_lib` pays the one real compile; the three `rs_branch` branches (the `rs_branch` row above is their combined total) each just reload it -- a `dyn.load()`, milliseconds. `rs_branch_plain`'s three branches each pay a **full, independent compile**: its total is close to three times `rs_branch_rust_lib`'s one-off cost, for the identical result.
+
+## Several Rust steps in one pipeline
+
+There are no special requirements for this. This pipeline already has several `tar_target_rs()` steps -- `deps_features_demo`, `rs_branch`(+`_rust_lib`), `rs_branch_plain`, `rs_multi_fn`, `script_inline`, `script_inline_glue` -- mixing branching and non-branching freely, and each compiles its own crate independently. The one thing worth knowing: two *different* compiled libraries can end up sharing an internal module name if they were each built fresh (rextendr numbers every crate `rextendr<N>` from a per-process counter), which matters only if you reuse a compiled library manually (see "Compile once, reuse in other steps", next) -- `tarpolyglot` detects and handles this for you, so ordinary `tar_target_rs()` steps never need to think about it.
+
+## Compile once, reuse in other steps
+
+Compiling once for one *pattern*'s branches (above) is one case; reusing a compiled library across **entirely unrelated steps** is a related but different one. [`compile_rs_lib()`](https://pierre9344.github.io/tarpolyglot/reference/compile_rs_lib.html) and [`run_rs_step_prebuilt()`](https://pierre9344.github.io/tarpolyglot/reference/run_rs_step_prebuilt.html) are the lower-level functions `tarpolyglot_map()` itself is built on; called directly inside a plain `tar_target()`, they let one compiled library serve several steps with no recompilation:
+
+```r
+# from _targets.R
+tar_target(
+  rs_lib,
+  tarpolyglot::compile_rs_lib("rust/scripts/mean_mass.rs", toolchain = tc)
+),
+
+tar_target(
+  rs_reuse_a,
+  tarpolyglot::run_rs_step_prebuilt(
+    rs_lib, post_script = "R/post_mean_mass.R", inputs = list(x = body_mass_g)
+  )
+),
+
+tar_target(
+  rs_reuse_file,
+  tarpolyglot::run_rs_step_prebuilt(
+    rs_lib, post_script = "R/post_mean_mass_file.R",
+    inputs = list(x = bill_length_mm), output = "file"
+  ),
+  format = "file"   # needed explicitly here: unlike tar_target_rs(), a plain
+)                    # tar_target() does not set this for you from `output`
+```
+
+`rs_lib` is the *only* target that compiles `mean_mass.rs`. `rs_reuse_a` reuses it to compute the mean over **all** penguins (object mode); `rs_reuse_file` reuses the same library again, on a **different** input (`bill_length_mm`), and writes the result to a file instead (file mode) -- both with zero additional compilation:
+
+```{r}
+tar_read(rs_reuse_a)
+readLines(tar_read(rs_reuse_file))
+```
+
+Because a plain `tar_target()` is doing the work here (not `tar_target_rs()`), `output = "file"` does not automatically set the target's storage `format`; that is one thing `tar_target_rs()` normally does for you, so it is spelled out explicitly (`format = "file"`) when working at this lower level.
+
+## Multiple Rust functions in one step
+
+A script is not limited to one `#[extendr]` function. `rust/scripts/stats_pair.rs` defines two; both are in scope in the post-script, which calls them together:
+
+```{r}
+tar_read(rs_multi_fn)
+```
+
+```rust
+# rust/scripts/stats_pair.rs
+#[extendr]
+fn mean_vec(x: Vec<f64>) -> f64 {
+    x.iter().sum::<f64>() / x.len() as f64
+}
+
+#[extendr]
+fn sd_vec(x: Vec<f64>) -> f64 {
+    let n = x.len() as f64;
+    let m = x.iter().sum::<f64>() / n;
+    (x.iter().map(|v| (v - m).powi(2)).sum::<f64>() / n).sqrt()
+}
+```
+
+```r
+# R/post_stats_pair.R
+data.frame(
+  mean_body_mass_g = round(mean_vec(x), 1),
+  sd_body_mass_g = round(sd_vec(x), 1)
+)
+```
+
+## Moving data
+
+There is no pre-script for Rust (unlike Python's `to_py` / Julia's `to_jl`): `inputs` are bound **directly** in the post-script's scope, alongside the compiled function(s), and the post-script's last expression is always the target's value -- there is also no `retrieve` shortcut the way `tar_target_py()`/`tar_target_jl()` have one; a post-script is required. And unlike reticulate/JuliaCall, extendr does not auto-convert a whole `data.frame`: it converts basic R types (`f64`, `Vec<f64>`, `String`, ...) with real typed conversion, so every Rust step above takes a specific numeric vector (`body_mass_g`, `bill_length_mm`, or a per-species split of one) rather than the whole `penguins` table -- extracted once, in plain R, upstream:
+
+```r
+# from _targets.R
+tar_target(body_mass_g, penguins$body_mass_g),
+tar_target(bill_length_mm, penguins$bill_length_mm),
+tar_target(body_mass_by_species, split(penguins$body_mass_g, penguins$species), iteration = "list")
+```
+
+## Scripts or inline code
+
+As with Python/Julia: a script file (every target above), fully inline via `tar_code()`, or inline Rust text assembled with `glue()` at DAG-build time.
+
+```{r}
+tar_read(script_inline)
+```
+
+```r
+tar_target_rs(
+  name = script_inline,
+  inputs = c(x = "body_mass_g"),
+  script = tar_code(
+    "#[extendr]\nfn inline_mean(x: Vec<f64>) -> f64 { x.iter().sum::<f64>() / x.len() as f64 }"
+  ),
+  post_script = tar_code({ round(inline_mean(x), 1) })
+)
+```
+
+```{r}
+tar_read(script_inline_glue)
+```
+
+```r
+# from _targets.R
+fn_name <- "glue_mean"
+inline_code <- glue::glue(
+  "#[extendr]\nfn {fn_name}(x: Vec<f64>) -> f64 {{ x.iter().sum::<f64>() / x.len() as f64 }}"
+)
+
+tar_target_rs(
+  name = script_inline_glue,
+  inputs = c(x = "body_mass_g"),
+  script = tar_code(inline_code)
+)
+```
+
+Note the doubled braces (`{{ }}`) around the Rust function body: `glue()` uses `{ }` for interpolation, so literal Rust braces have to be escaped this way, or `glue()` will try to evaluate their contents as R code.
+
+::: {.callout-important}
+## `glue()` runs when the pipeline's DAG is built, not per run
+
+`glue::glue()` here is evaluated **once**, at the moment `_targets.R` is *sourced* to build the pipeline's dependency graph -- which happens on every `tar_make()`, but it is not part of any target's own execution, and it is not re-evaluated per dynamic branch. It can only see values that already exist in the R session building `_targets.R` (like `fn_name` above); it has no access to upstream target *values*, which only exist once the pipeline actually runs. If you need the Rust code to vary with the *data*, that is what `inputs` are for (see "Moving data", above) -- `glue()` is for baking in a constant you already know when you write `_targets.R`, not for passing data through the pipeline.
+:::

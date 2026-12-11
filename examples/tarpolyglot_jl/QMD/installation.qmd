@@ -1,0 +1,71 @@
+---
+title: "Installation"
+---
+
+This page has two parts: the R/Julia packages you need regardless of which example targets you run, and how to recreate the one Julia **project** (`julia/envs/example_project`) that the `env_project` target points at. The `bash`/`r`/`julia` blocks below are shown for reference, not executed when this page renders (creating an environment is a one-off setup step, not something a pipeline render should redo every time).
+
+## R packages
+
+```r
+install.packages(c("targets", "JuliaCall", "glue", "quarto", "palmerpenguins"))
+
+# tarpolyglot itself, from GitHub: https://github.com/Pierre9344/tarpolyglot
+# install.packages("remotes")
+remotes::install_github("Pierre9344/tarpolyglot", build_vignettes = TRUE, dependencies = TRUE)
+```
+
+[`JuliaCall`](https://github.com/JuliaInterop/JuliaCall) is the R ↔ Julia bridge `tar_target_jl()` is built on; `glue` is only needed for the `script_inline_glue` target (see [the pipeline page](pipeline.qmd)).
+
+## Julia itself: juliaup
+
+Install Julia through [juliaup](https://github.com/JuliaLang/juliaup), the official version manager. Unlike Python's ecosystem (where `venv`/`uv`/`poetry` are three competing tools for the same job), Julia only needs one: juliaup manages which Julia *versions* are on your machine, and a project's `Project.toml` manages which *packages* that project depends on -- the two concerns are independent and do not need separate tooling.
+
+```bash
+# macOS/Linux
+curl -fsSL https://install.julialang.org | sh
+
+# Windows
+winget install julia -s msstore
+```
+
+Once installed, add whichever versions your pipeline needs (this example uses two, to make the "system default" vs. "a specific pinned version" contrast visible, the same way `tarpolyglot_py` contrasts two Python versions):
+
+```bash
+juliaup add release   # whatever is currently on PATH as the default
+juliaup add 1.10       # a second, specific version pinned by env_version
+```
+
+Adjust the version numbers to whatever you actually want to demonstrate; any two distinct juliaup-managed versions work the same way.
+
+## The Julia project this pipeline uses
+
+The `env_project` target in `_targets.R` points at a Julia **project** under `julia/envs/example_project/`: a folder holding a `Project.toml`, which lists the dependencies, and a `Manifest.toml`, which pins every resolved version. Both are committed, so the environment can be rebuilt exactly rather than re-resolved. The packages themselves are not committed (Julia keeps them in the shared depot under `~/.julia`), so install them once, before running `targets::tar_make()`:
+
+```bash
+./setup_julia_env.sh
+```
+
+That script is the whole setup: it instantiates the project and adds the juliaup version that `env_version` pins. `./setup_julia_env.sh project` or `version` runs just one of the two, and `FORCE=1 ./setup_julia_env.sh project` discards `Manifest.toml` and re-resolves. What it runs for the project is simply:
+
+```bash
+julia --project=julia/envs/example_project -e 'import Pkg; Pkg.instantiate()'
+```
+
+`Pkg.instantiate()` installs exactly what `Manifest.toml` pins. Starting from nothing, `Pkg.add("Example")` is what created these two files: [`Example.jl`](https://github.com/JuliaLang/Example.jl) is a deliberately tiny, near-instant-to-precompile package (it exists specifically to demonstrate Julia's package system), so setting this up costs seconds, not minutes. A real project would list your pipeline's actual dependencies instead, and would commit both files exactly as this one does.
+
+`tar_target_jl()` then activates this project and loads the package for you:
+
+```r
+tar_target_jl(
+  name = env_project,
+  ...
+  julia_project = "julia/envs/example_project",
+  julia_packages = "Example"
+)
+```
+
+## No environment at all: pinning just a version
+
+The `env_version` target does not point at any project. It uses `tar_target_jl()`'s `julia_version = "1.10"` argument instead, which resolves to whichever juliaup-managed install matches that version (see "Julia itself: juliaup" above) and uses Julia's default global environment -- nothing extra to create or maintain. `env_default` sets neither argument, so JuliaCall simply discovers whatever `julia` is on `PATH`.
+
+See `vignette("julia", package = "tarpolyglot")` for the full reference on every environment-selection argument.

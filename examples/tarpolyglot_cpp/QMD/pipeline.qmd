@@ -1,0 +1,293 @@
+---
+title: "The pipeline"
+---
+
+```{r}
+#| message: false
+library(targets)
+```
+
+Every target below is defined in [`_targets.R`](https://github.com/Pierre9344/tarpolyglot) at the project root. This page groups them by what they demonstrate, mirroring how `tarpolyglot_rs`'s own pipeline page is organised -- C++ and Rust are structurally the closest pair of the four languages tarpolyglot supports (both compile rather than interpret), so most of the same concepts apply, with two additions specific to C++ (extension packages, and bringing an R function into C++) covered below.
+
+## No environment to choose
+
+`tarpolyglot_py` / `tarpolyglot_jl` each start with a "choosing the environment" section: several targets pointing at a different interpreter/version/project. There is no equivalent here, for the same reason `tarpolyglot_rs` has none. A C++ step has no live interpreter at all -- `script` is *compiled*, once, into a shared library that is loaded into R, and there is nothing analogous to a Python virtualenv or a Julia project to select between. Unlike Rust's `toolchain` argument (which selects a rustup toolchain to match R's ABI), C++ has no equivalent at all: `Rcpp::sourceCpp()` always compiles with whatever compiler R itself is already configured to use, so there is no ABI-matching choice to make -- see [Installation](installation.qmd).
+
+Because compilation, not interpretation, is the cost here, isolating steps into separate `crew` workers is about **parallelising builds**, not correctness -- contrast `tarpolyglot_py`/`tarpolyglot_jl`, where separate workers are required for correctness (one interpreter per session).
+
+## Extension packages
+
+`depends` names Rcpp extension packages to link against -- equivalent to writing a `// [[Rcpp::depends(pkgname)]]` attribute directly in the `.cpp` source, which `Rcpp::sourceCpp()` already parses either way. `armadillo_demo` uses [RcppArmadillo](https://cran.r-project.org/package=RcppArmadillo) (a header-only linear-algebra library) to compute a mean and standard deviation via `arma::vec`:
+
+```{r}
+tar_read(armadillo_demo)
+```
+
+```cpp
+// cpp/scripts/armadillo_demo.cpp
+// [[Rcpp::depends(RcppArmadillo)]]
+#include <RcppArmadillo.h>
+using namespace Rcpp;
+
+// [[Rcpp::export]]
+Rcpp::List summarize_arma(arma::vec x) {
+  return Rcpp::List::create(
+    Rcpp::Named("n") = (double)x.n_elem,
+    Rcpp::Named("mean") = arma::mean(x),
+    Rcpp::Named("sd") = arma::stddev(x)
+  );
+}
+```
+
+```r
+# from _targets.R
+tar_target_cpp(
+  name = armadillo_demo,
+  script = "cpp/scripts/armadillo_demo.cpp",
+  inputs = c(x = "body_mass_g"),
+  post_script = "R/post_armadillo.R",
+  depends = "RcppArmadillo"
+)
+```
+
+The `// [[Rcpp::depends(RcppArmadillo)]]` attribute is already in the source above, so `depends = "RcppArmadillo"` here is redundant with it (either alone is enough) -- shown together only to demonstrate both spellings work. RcppEigen (linear algebra via [Eigen](https://eigen.tuxfamily.org/)) is header-only in exactly the same way and needs no different handling.
+
+## Parallel computing with RcppParallel
+
+RcppArmadillo/RcppEigen are header-only; [RcppParallel](https://cran.r-project.org/package=RcppParallel) (parallel loops via TBB) is different, it has a runtime threading component of its own. Confirmed it works correctly inside a `crew` worker: `RcppParallel::defaultNumThreads()` sees every core on the machine from a worker, exactly as it would in the main session (a worker is a full OS process, not a slice of one), and `RcppParallel::parallelFor()` genuinely parallelizes there. `parallel_demo` computes a z-score over `body_mass_g` with `parallel_zscore()` (`cpp/scripts/parallel_demo.cpp`), with `RcppParallel::setThreadOptions(numThreads = ...)` called in the post-script before the compiled function runs:
+
+```r
+# from _targets.R
+tar_target(n_threads, RcppParallel::defaultNumThreads()),
+
+tar_target_cpp(
+  name = parallel_demo,
+  script = "cpp/scripts/parallel_demo.cpp",
+  inputs = c(x = "body_mass_g", n_threads = "n_threads"),
+  post_script = "R/post_parallel_demo.R",
+  deployment = "main"
+)
+```
+
+```{r}
+tar_read(parallel_demo)   # mean_z ~ 0, sd_z = 1: a correct z-score
+```
+
+The one real risk with RcppParallel under `crew` is not access to cores, it is claiming the same cores twice over. A worker sees every core on the machine, so several workers each spawning their own full-width thread pool at once can genuinely oversubscribe the machine, degrading performance or, on a machine with few cores, exhausting it, rather than the parallel work simply running slower on one core the way a restricted-thread hypothesis might suggest. `parallel_demo` is kept on `deployment = "main"` for exactly this reason: `targets` only ever builds one `main`-deployed target at a time, so a pipeline with several RcppParallel-heavy steps never runs them concurrently against each other, while ordinary worker-deployed steps (like the rest of this pipeline) keep running alongside it. See `vignette("cpp")`, "Parallel computing with RcppParallel", for the full write-up, including the alternative of capping `numThreads` per step instead.
+
+## Compile once across branches
+
+Plain `map()` recompiles the library in **every** branch -- a C++ step has no live interpreter to reuse, so each branch pays a fresh compile. [`tarpolyglot_map()`](https://pierre9344.github.io/tarpolyglot/reference/tarpolyglot_map.html) instead compiles the library **once**, in a companion target (`cpp_branch_cpp_lib`, visible on [the dependency graph](index.qmd)), and every branch just reloads that compiled library. `cpp_branch_plain` is the same script under plain `map()`, kept purely to make the difference measurable:
+
+```r
+# from _targets.R
+tar_target_cpp(
+  name = cpp_branch,
+  script = "cpp/scripts/mean_mass.cpp",
+  inputs = c(x = "body_mass_by_species"),
+  post_script = "R/post_mean_mass.R",
+  pattern = tarpolyglot_map(body_mass_by_species),   # compiles ONCE
+  iteration = "list"
+)
+
+tar_target_cpp(
+  name = cpp_branch_plain,
+  script = "cpp/scripts/mean_mass.cpp",               # the SAME script
+  ...
+  pattern = map(body_mass_by_species),                # recompiles per branch
+  iteration = "list"
+)
+```
+
+Both produce the same three numbers (one mean `body_mass_g` per species):
+
+```{r}
+tar_read(cpp_branch)
+tar_read(cpp_branch_plain)
+```
+
+`tar_meta()`'s `seconds` field, queried per *branch* (not the pattern-parent name, which only reports dispatch overhead), shows how long each target actually took to build:
+
+```{r}
+m <- tar_meta(fields = c("name", "type", "seconds"))
+knitr::kable(
+  m[grepl("^cpp_branch(_rust_lib)?(_cpp_lib)?($|_)", m$name) | m$name == "cpp_branch_cpp_lib",
+    c("name", "type", "seconds")],
+  row.names = FALSE
+)
+```
+
+`cpp_branch_cpp_lib` pays the one real compile (a few seconds); each `cpp_branch_<hash>` branch just reloads it -- effectively instant. `cpp_branch_plain_<hash>`'s branches *structurally* each invoke a fresh, independent compile of the same script (no companion compile target, no library reuse) -- but whether that shows up as a measurable few-seconds cost per branch here, or something cheaper, depends on incidental factors below tarpolyglot's control (`Rcpp::sourceCpp()`'s own build caching, and how `crew` happens to schedule short-lived workers), so do not read too much into the exact numbers above on any one run. The reliable, guaranteed difference is structural: `tarpolyglot_map()`'s compile happens **once**, in one target, full stop -- `map()`'s compile step runs **once per branch**, whether or not it always costs the same as a genuinely cold build. For a clean, unambiguous before/after (three separate compiles vs. one), see the `tarpolyglot` package's own test suite, which measures this directly across independent `crew` worker processes with no incidental caching in play.
+
+## Several C++ steps in one pipeline
+
+There are no special requirements for this. This pipeline already has several `tar_target_cpp()` steps -- `armadillo_demo`, `cpp_branch`(+`_cpp_lib`), `cpp_branch_plain`, `cpp_multi_fn`, `callback_demo`, `script_inline`, `script_inline_glue` -- mixing branching and non-branching freely, and each compiles its own library independently. The one thing worth knowing: two *different* compiled libraries can end up sharing an internal module name if they were each built fresh (`Rcpp::sourceCpp()` numbers every library `sourceCpp_<N>` from a per-session counter, the same way rextendr numbers Rust crates `rextendr<N>`), which matters only if you reuse a compiled library manually (see "Compile once, reuse in other steps", next) -- `tarpolyglot` detects and handles this for you, so ordinary `tar_target_cpp()` steps never need to think about it.
+
+## Compile once, reuse in other steps
+
+Compiling once for one *pattern*'s branches (above) is one case; reusing a compiled library across **entirely unrelated steps** is a related but different one. [`compile_cpp_lib()`](https://pierre9344.github.io/tarpolyglot/reference/compile_cpp_lib.html) and [`run_cpp_step_prebuilt()`](https://pierre9344.github.io/tarpolyglot/reference/run_cpp_step_prebuilt.html) are the lower-level functions `tarpolyglot_map()` itself is built on; called directly inside a plain `tar_target()`, they let one compiled library serve several steps with no recompilation:
+
+```r
+# from _targets.R
+tar_target(
+  cpp_lib,
+  tarpolyglot::compile_cpp_lib("cpp/scripts/mean_mass.cpp")
+),
+
+tar_target(
+  cpp_reuse_a,
+  tarpolyglot::run_cpp_step_prebuilt(
+    cpp_lib, post_script = "R/post_mean_mass.R", inputs = list(x = body_mass_g)
+  )
+),
+
+tar_target(
+  cpp_reuse_file,
+  tarpolyglot::run_cpp_step_prebuilt(
+    cpp_lib, post_script = "R/post_mean_mass_file.R",
+    inputs = list(x = bill_length_mm), output = "file"
+  ),
+  format = "file"   # needed explicitly here: unlike tar_target_cpp(), a plain
+)                    # tar_target() does not set this for you from `output`
+```
+
+`cpp_lib` is the *only* target that compiles `mean_mass.cpp`. `cpp_reuse_a` reuses it to compute the mean over **all** penguins (object mode); `cpp_reuse_file` reuses the same library again, on a **different** input (`bill_length_mm`), and writes the result to a file instead (file mode) -- both with zero additional compilation:
+
+```{r}
+tar_read(cpp_reuse_a)
+readLines(tar_read(cpp_reuse_file))
+```
+
+Because a plain `tar_target()` is doing the work here (not `tar_target_cpp()`), `output = "file"` does not automatically set the target's storage `format`; that is one thing `tar_target_cpp()` normally does for you, so it is spelled out explicitly (`format = "file"`) when working at this lower level.
+
+Under the hood, this reuse is a genuine cross-process operation: `compile_cpp_lib()` embeds the compiled library's bytes *and* the R source `Rcpp::sourceCpp()` generates to bind its wrapper functions (not ready-made R closures, unlike `tarpolyglot_rs`'s equivalent -- Rcpp's wrappers capture a raw compiled-routine pointer at bind time, which is only valid in the process that created it, so `run_cpp_step_prebuilt()` rewrites and re-evaluates that wrapper source fresh in whichever process reloads the library).
+
+## Multiple C++ functions in one step
+
+A script is not limited to one exported function. `cpp/scripts/stats_pair.cpp` defines two; both are in scope in the post-script, which calls them together:
+
+```{r}
+tar_read(cpp_multi_fn)
+```
+
+```cpp
+// cpp/scripts/stats_pair.cpp
+#include <Rcpp.h>
+using namespace Rcpp;
+
+// [[Rcpp::export]]
+double mean_vec(std::vector<double> x) {
+  double s = 0;
+  for (double v : x) s += v;
+  return s / x.size();
+}
+
+// [[Rcpp::export]]
+double sd_vec(std::vector<double> x) {
+  double n = x.size();
+  double m = 0;
+  for (double v : x) m += v;
+  m /= n;
+  double ss = 0;
+  for (double v : x) ss += (v - m) * (v - m);
+  return std::sqrt(ss / n);
+}
+```
+
+```r
+# R/post_stats_pair.R
+data.frame(
+  mean_body_mass_g = round(mean_vec(x), 1),
+  sd_body_mass_g = round(sd_vec(x), 1)
+)
+```
+
+## Bringing an R function into C++
+
+Rcpp lets a compiled function declare a parameter of type `Rcpp::Function`, which accepts an ordinary R function -- including one the caller supplies -- and calls it back from inside the compiled code. `cpp/scripts/callback_demo.cpp` declares such a parameter; the post-script passes R's own `mean()` straight in:
+
+```{r}
+tar_read(callback_demo)
+```
+
+```cpp
+// cpp/scripts/callback_demo.cpp
+#include <Rcpp.h>
+using namespace Rcpp;
+
+// [[Rcpp::export]]
+double apply_r_function(std::vector<double> x, Rcpp::Function f) {
+  Rcpp::NumericVector rx(x.begin(), x.end());
+  Rcpp::NumericVector result = f(rx);
+  return result[0];
+}
+```
+
+```r
+# R/post_callback.R
+round(apply_r_function(x, mean), 1)
+```
+
+No pre-script or other tarpolyglot-specific plumbing is needed for this: once `Rcpp::sourceCpp()` compiles the script, `apply_r_function()` is an ordinary R function, so the post-script hands `mean` to it exactly like it hands `x` -- both are just arguments. Any R closure works the same way, not only base functions.
+
+::: {.callout-note}
+## This is not "Rcpp sugar"
+
+[Rcpp sugar](https://mfasiolo.github.io/sc2-2019/rcpp_advanced_i/1_rcpp_sugar/) is a different, unrelated Rcpp feature: compile-time C++ syntax (`x + y`, `sum(x)`, `sapply`-style patterns) that makes vectorised C++ code *look* like R, entirely inside the compiled code -- it never calls back into the R interpreter and needs no tarpolyglot involvement at all, since it is simply how any Rcpp code can be written. `Rcpp::Function`, demonstrated above, is the one that actually crosses back into R at runtime.
+:::
+
+## Moving data
+
+There is no pre-script for C++ (unlike Python's `to_py` / Julia's `to_jl`), the same as `tarpolyglot_rs`: `inputs` are bound **directly** in the post-script's scope, alongside the compiled function(s), and the post-script's last expression is always the target's value -- there is also no `retrieve` shortcut the way `tar_target_py()`/`tar_target_jl()` have one; a post-script is required. And like extendr, Rcpp does not auto-convert a whole `data.frame`: it converts basic R types (`double`, `std::vector<double>`, `std::string`, ...) with real typed conversion, so every C++ step above takes a specific numeric vector (`body_mass_g`, `bill_length_mm`, or a per-species split of one) rather than the whole `penguins` table -- extracted once, in plain R, upstream:
+
+```r
+# from _targets.R
+tar_target(body_mass_g, penguins$body_mass_g),
+tar_target(bill_length_mm, penguins$bill_length_mm),
+tar_target(body_mass_by_species, split(penguins$body_mass_g, penguins$species), iteration = "list")
+```
+
+## Scripts or inline code
+
+As with Python/Julia/Rust: a script file (every target above), fully inline via `tar_code()`, or inline C++ text assembled with `glue()` at DAG-build time.
+
+```{r}
+tar_read(script_inline)
+```
+
+```r
+tar_target_cpp(
+  name = script_inline,
+  inputs = c(x = "body_mass_g"),
+  script = tar_code(
+    "#include <Rcpp.h>\n// [[Rcpp::export]]\ndouble inline_mean(std::vector<double> x) { double s = 0; for (double v : x) s += v; return s / x.size(); }"
+  ),
+  post_script = tar_code({ round(inline_mean(x), 1) })
+)
+```
+
+```{r}
+tar_read(script_inline_glue)
+```
+
+```r
+# from _targets.R
+fn_name <- "glue_mean"
+inline_code <- glue::glue(
+  "#include <Rcpp.h>\n// [[Rcpp::export]]\ndouble {fn_name}(std::vector<double> x) {{ double s = 0; for (double v : x) s += v; return s / x.size(); }}"
+)
+
+tar_target_cpp(
+  name = script_inline_glue,
+  inputs = c(x = "body_mass_g"),
+  script = tar_code(inline_code)
+)
+```
+
+Note the doubled braces (`{{ }}`) around the C++ function body: `glue()` uses `{ }` for interpolation, so literal C++ braces have to be escaped this way, or `glue()` will try to evaluate their contents as R code.
+
+::: {.callout-important}
+## `glue()` runs when the pipeline's DAG is built, not per run
+
+`glue::glue()` here is evaluated **once**, at the moment `_targets.R` is *sourced* to build the pipeline's dependency graph -- which happens on every `tar_make()`, but it is not part of any target's own execution, and it is not re-evaluated per dynamic branch. It can only see values that already exist in the R session building `_targets.R` (like `fn_name` above); it has no access to upstream target *values*, which only exist once the pipeline actually runs. If you need the C++ code to vary with the *data*, that is what `inputs` are for (see "Moving data", above) -- `glue()` is for baking in a constant you already know when you write `_targets.R`, not for passing data through the pipeline.
+:::

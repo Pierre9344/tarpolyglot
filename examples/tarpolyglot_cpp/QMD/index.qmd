@@ -1,0 +1,44 @@
+---
+title: "tarpolyglot_cpp"
+---
+
+## What this is
+
+`tarpolyglot_cpp` is a worked example of running **C++** inside a [`targets`](https://docs.ropensci.org/targets/) pipeline with [tarpolyglot](https://github.com/Pierre9344/tarpolyglot)'s `tar_target_cpp()`. It uses the [palmerpenguins](https://allisonhorst.github.io/palmerpenguins/) dataset (a small, well-known measurements table) so the computations stay simple, and every `_targets.R` target maps to one thing this page series explains:
+
+* **[Installation](installation.qmd)**: Rcpp and a C++ compiler reachable by R (Rtools on Windows) -- there is no per-step environment to build, unlike `tarpolyglot_py` / `tarpolyglot_jl`.
+* **[The pipeline](pipeline.qmd)**: extension packages (RcppArmadillo), compiling once across dynamic branches, running several C++ steps in one pipeline, reusing a compiled library across unrelated steps, defining more than one C++ function in a single step, and bringing an R function into C++ as a callback.
+
+This project is a companion to `tarpolyglot_py` / `tarpolyglot_jl` / `tarpolyglot_rs` (the same walkthrough for the other languages). C++ is structurally identical to Rust here: there is no live interpreter, so a C++ step *compiles* rather than *interprets* -- the two constructors mirror each other closely, with a few deliberate differences (extension packages, the R-function-callback pattern, no per-step ABI-matching toolchain flag) covered on [the pipeline page](pipeline.qmd).
+
+## Running it yourself
+
+From this project's root directory (the one containing `_targets.R`):
+
+```r
+targets::tar_make()
+```
+
+The **first** run compiles several small C++ libraries and takes under a minute; re-runs are instant, because `targets` skips anything that has not changed. `.Rprofile` points `targets` at this project's store (`_targets/`) via an explicit `_targets.yaml`, so `targets::tar_read()` / `targets::tar_load()` work the same way from an interactive R session, from a background job, or from an R chunk in any of these `.qmd` pages -- they all start with the working directory already at the project root (see the comment at the top of `.Rprofile`).
+
+## The pipeline at a glance
+
+```{r}
+#| message: false
+library(targets)
+knitr::kable(
+  tar_manifest(fields = c("name", "description")),
+  col.names = c("Target", "Demonstrates")
+)
+```
+
+See [the pipeline page](pipeline.qmd) for what each group of targets is showing.
+
+## The dependency graph
+
+Note the `cpp_branch_cpp_lib` and `cpp_lib` nodes: `tarpolyglot_map()` (see [the pipeline page](pipeline.qmd)) adds the first companion compile target automatically, alongside the branched `cpp_branch` target; `cpp_lib` is compiled explicitly (via `compile_cpp_lib()`) and reused directly by `cpp_reuse_a` / `cpp_reuse_file`.
+
+```{r}
+#| message: false
+tar_visnetwork(label = "branches")
+```

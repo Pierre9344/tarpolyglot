@@ -44,3 +44,4 @@
 ^CONTRIBUTING\.md$
 ^PATCH-.*\.md$
 ^air\.toml$
+^examples$

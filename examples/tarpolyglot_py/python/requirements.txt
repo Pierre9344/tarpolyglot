@@ -1,0 +1,9 @@
+# Dependencies for venv_env and uv_env, which have no lock file of their own.
+# Pinned so that rebuilding them installs the same pandas that the committed
+# poetry.lock pins for poetry_env, instead of whatever is newest that day.
+#
+# Note what this does and does not do: it pins only the package it names, and
+# pip and uv still resolve numpy and the other transitive dependencies freely.
+# poetry.lock pins the whole dependency graph. That difference between a
+# requirements file and a lock file is part of what this example compares.
+pandas==3.0.5

@@ -1,0 +1,26 @@
+project:
+  type: website
+  execute-dir: project
+  render:
+    - "*.qmd"
+
+engine: knitr
+
+website:
+  title: "tarpolyglot_jl"
+  navbar:
+    left:
+      - href: QMD/index.qmd
+        text: Home
+      - href: QMD/installation.qmd
+        text: Installation
+      - href: QMD/pipeline.qmd
+        text: The pipeline
+
+format:
+  html:
+    theme:
+      - cosmo
+      - brand
+    css: QMD/styles.css
+    toc: true

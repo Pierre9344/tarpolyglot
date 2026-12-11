@@ -1,0 +1,11 @@
+# Paths Codecov must not report on. A bare folder name is anchored to the repository
+# root and covers everything beneath it; the "**/*" form is listed as well because
+# Codecov's documentation describes these patterns as regex in one place and as globs
+# in another, and the two readings differ for a bare directory name.
+#
+# examples/ holds the four worked pipeline projects. They are runnable demonstrations,
+# not package code: covr only instruments R/, so they never reach a coverage report,
+# and .Rbuildignore keeps them out of the build archive.
+ignore:
+  - "examples"
+  - "examples/**/*"

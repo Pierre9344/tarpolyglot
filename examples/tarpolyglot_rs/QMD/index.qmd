@@ -1,0 +1,44 @@
+---
+title: "tarpolyglot_rs"
+---
+
+## What this is
+
+`tarpolyglot_rs` is a worked example of running **Rust** inside a [`targets`](https://docs.ropensci.org/targets/) pipeline with [tarpolyglot](https://github.com/Pierre9344/tarpolyglot)'s `tar_target_rs()`. It uses the [palmerpenguins](https://allisonhorst.github.io/palmerpenguins/) dataset (a small, well-known measurements table) so the computations stay simple, and every `_targets.R` target maps to one thing this page series explains:
+
+* **[Installation](installation.qmd)**: rustup, the GNU toolchain (Windows), and `rextendr` -- there is no per-step environment to build, unlike `tarpolyglot_py` / `tarpolyglot_jl`.
+* **[The pipeline](pipeline.qmd)**: crate dependencies and build options, compiling once across dynamic branches, running several Rust steps in one pipeline, reusing a compiled library across unrelated steps, and defining more than one Rust function in a single step.
+
+This project is a companion to `tarpolyglot_py` / `tarpolyglot_jl` (the same walkthrough for Python and Julia). Rust is structurally different from those two: there is no live interpreter, so a Rust step *compiles* rather than *interprets*, which changes what's worth documenting -- see `vignette("rust", package = "tarpolyglot")` alongside this page series.
+
+## Running it yourself
+
+From this project's root directory (the one containing `_targets.R`):
+
+```r
+targets::tar_make()
+```
+
+The **first** run compiles several real Rust crates and takes a couple of minutes; re-runs are instant, because `targets` skips anything that has not changed. `.Rprofile` points `targets` at this project's store (`_targets/`) via an explicit `_targets.yaml`, so `targets::tar_read()` / `targets::tar_load()` work the same way from an interactive R session, from a background job, or from an R chunk in any of these `.qmd` pages -- they all start with the working directory already at the project root (see the comment at the top of `.Rprofile`).
+
+## The pipeline at a glance
+
+```{r}
+#| message: false
+library(targets)
+knitr::kable(
+  tar_manifest(fields = c("name", "description")),
+  col.names = c("Target", "Demonstrates")
+)
+```
+
+See [the pipeline page](pipeline.qmd) for what each group of targets is showing.
+
+## The dependency graph
+
+Note the `rs_branch_rust_lib` node: `tarpolyglot_map()` (see [the pipeline page](pipeline.qmd)) adds this companion compile target automatically, alongside the branched `rs_branch` target.
+
+```{r}
+#| message: false
+tar_visnetwork(label = "branches")
+```

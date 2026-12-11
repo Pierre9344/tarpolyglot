@@ -1,0 +1,48 @@
+---
+title: "Installation"
+---
+
+Unlike `tarpolyglot_py` / `tarpolyglot_jl`, there is no per-step **environment** to build here (see [the pipeline page](pipeline.qmd), "No environment to choose"). This page has just the R packages and a C++ compiler, installed once. The `bash`/`r` blocks below are shown for reference, not executed when this page renders.
+
+## R packages
+
+```r
+install.packages(c("targets", "Rcpp", "RcppArmadillo", "glue", "quarto", "palmerpenguins"))
+
+# tarpolyglot itself, from GitHub: https://github.com/Pierre9344/tarpolyglot
+# install.packages("remotes")
+remotes::install_github("Pierre9344/tarpolyglot", build_vignettes = TRUE, dependencies = TRUE)
+```
+
+[Rcpp](https://www.rcpp.org/) is the R ↔ C++ bridge `tar_target_cpp()` is built on; [RcppArmadillo](https://cran.r-project.org/package=RcppArmadillo) is only needed for the `armadillo_demo` target (see [the pipeline page](pipeline.qmd), "Extension packages"); `glue` is only needed for the `script_inline_glue` target.
+
+## A C++ compiler reachable by R
+
+Unlike Rust, there is no separate toolchain to install and select: `Rcpp::sourceCpp()` (what `tar_target_cpp()` compiles with) uses whatever compiler R itself is already configured to use for any package with compiled code -- if `install.packages()` can build a source package on your machine, C++ steps here already work with nothing further to install.
+
+**On Windows**, that compiler comes from [Rtools](https://cran.r-project.org/bin/windows/Rtools/), matched to your R version:
+
+```r
+# Check whether R can already find a working compiler:
+pkgbuild::has_build_tools(debug = TRUE)
+```
+
+If that reports `FALSE`, install Rtools from the link above and restart R. Unlike Rust's GNU-vs-MSVC ABI-matching concern (`tarpolyglot_rs`'s `toolchain` argument), there is nothing to *choose* here: Rtools already matches R's own ABI by construction, so `tar_target_cpp()` has no equivalent argument.
+
+**On macOS**, install Xcode's command line tools (`xcode-select --install`); **on Linux**, a `g++`/`clang++` and R's own `-dev` package (e.g. `r-base-dev` on Debian/Ubuntu) are normally already present or a single package-manager install away.
+
+## Check it works
+
+```r
+install.packages("Rcpp")
+Rcpp::sourceCpp(code = "
+  #include <Rcpp.h>
+  // [[Rcpp::export]]
+  double double_it(double x) { return x * 2.0; }
+")
+double_it(21)   # 42
+```
+
+`tar_target_cpp()` (via `run_cpp_step()`) additionally puts Rtools on `PATH` for the build itself on Windows, so a C++ step usually compiles even in a bare `crew` worker that does not otherwise have it there.
+
+See `vignette("cpp", package = "tarpolyglot")` (once merged; for now, [the pipeline page](pipeline.qmd) here is the closest equivalent) for the full reference.

@@ -1,0 +1,95 @@
+---
+title: "Installation"
+---
+
+This page has two parts: the R/Python packages you need regardless of which example targets you run, and how to recreate the three Python environments (`venv`, `uv`, `poetry`) that the "choosing the environment" targets point at. The `bash`/`r` blocks below are shown for reference, not executed when this page renders (creating environments is a one-off setup step, not something a pipeline render should redo every time).
+
+## R packages
+
+```r
+install.packages(c("targets", "reticulate", "glue", "quarto", "palmerpenguins"))
+
+# tarpolyglot itself, from GitHub: https://github.com/Pierre9344/tarpolyglot
+# install.packages("remotes")
+remotes::install_github("Pierre9344/tarpolyglot", build_vignettes = TRUE, dependencies = TRUE)
+```
+
+[`reticulate`](https://rstudio.github.io/reticulate/index.html) is the R ↔ Python bridge `tar_target_py()` is built on; `glue` is only needed for the `script_inline_glue` target (see [the pipeline page](pipeline.qmd)).
+
+## Python package managers: uv and poetry
+
+This example deliberately uses three different ways to get a Python environment, so you can see how each looks from `tar_target_py()`'s point of view. You only need the manager(s) you intend to use; `venv` ships with any Python install, so it needs nothing extra.
+
+```bash
+# uv: https://docs.astral.sh/uv/
+curl -LsSf https://astral.sh/uv/install.sh | sh      # macOS/Linux
+# powershell -c "irm https://astral.sh/uv/install.ps1 | iex"   # Windows
+
+# poetry: https://python-poetry.org/
+curl -sSL https://install.python-poetry.org | python3 -   # macOS/Linux
+# (irm https://install.python-poetry.org -useb | py -)      # Windows
+```
+
+## The three environments this pipeline uses
+
+The `env_venv` / `env_uv` / `env_poetry` targets in `_targets.R` point at three pre-built environments under `python/envs/`. The environments are **not** committed to version control (see `.gitignore`), but the files that describe them are: `python/requirements.txt` for the `venv` and `uv` ones, and `pyproject.toml` plus `poetry.lock` for the poetry one. All three therefore install the same pinned pandas, so a rebuilt environment matches the numbers this example reports. Build them once, before running `targets::tar_make()`:
+
+```bash
+./setup_python_envs.sh
+```
+
+The script is the three sections below and nothing more: it deletes each environment and rebuilds it, so running it again is always safe, and it needs `python`, `uv` and `poetry` all available. Read it rather than treat it as a black box, since knowing what each manager actually does is the point of this example; to build just one environment, run that section's commands by hand.
+
+Adjust the Python version numbers to whatever you actually have installed -- this example used Python 3.14 (the system default) and 3.12 (installed separately) to make the contrast between "system default" and "a specific pinned version" visible; any two versions work the same way.
+
+### 1. `venv` (the system default Python)
+
+A plain `python -m venv`, built with whichever Python is first on `PATH`:
+
+```bash
+python -m venv python/envs/venv_env
+python/envs/venv_env/Scripts/python.exe -m pip install -r python/requirements.txt    # Windows
+# python/envs/venv_env/bin/python -m pip install -r python/requirements.txt          # macOS/Linux
+```
+
+`python/requirements.txt` holds `pandas==3.0.5`. It pins only the package it names, leaving pip to resolve numpy and the other transitive dependencies; `poetry.lock` in section 3 pins the entire graph. That contrast between a requirements file and a lock file is one of the things worth comparing here.
+
+### 2. `uv`, pinned to a specific version
+
+`uv venv --python <version>` both provisions that interpreter (downloading it if needed) and creates the environment in one step -- this is the easiest way to pin an exact Python version:
+
+```bash
+uv venv --python 3.12 python/envs/uv_env
+uv pip install --python python/envs/uv_env/Scripts/python.exe -r python/requirements.txt   # Windows
+# uv pip install --python python/envs/uv_env/bin/python -r python/requirements.txt         # macOS/Linux
+```
+
+### 3. `poetry`, pinned to that same version
+
+Give `poetry` a project directory (a folder with `pyproject.toml`) and point its environment at a specific interpreter with `poetry env use`. Reusing the interpreter `uv` already installed above avoids downloading Python a second time:
+
+```bash
+mkdir -p python/envs/poetry_env
+cd python/envs/poetry_env
+cat > pyproject.toml <<'EOF'
+[project]
+name = "tarpolyglot-py-example"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["pandas"]
+
+[build-system]
+requires = ["poetry-core>=2.0"]
+build-backend = "poetry.core.masonry.api"
+EOF
+
+poetry env use ../uv_env/Scripts/python.exe   # Windows
+# poetry env use ../uv_env/bin/python         # macOS/Linux
+poetry install --no-root
+```
+
+### 4. No environment at all: pinning just a version
+
+The fourth target, `env_pin_version`, does not point at any of the three environments above. It uses `tar_target_py()`'s `python_version = "3.12"` argument instead, which asks reticulate to provision an *ephemeral*, `uv`-managed interpreter of that version on the fly (no environment to create or maintain -- but also nothing installed into it beyond the standard library, which is why that one target's Python code avoids importing pandas). Nothing to set up for this one beyond having `uv` installed.
+
+See `vignette("python", package = "tarpolyglot")` for the full reference on every environment-selection argument.
