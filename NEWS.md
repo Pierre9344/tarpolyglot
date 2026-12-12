@@ -1,4 +1,4 @@
-# tarpolyglot (development version)
+# tarpolyglot 0.3.1
 
 ### Bug fixes
 
