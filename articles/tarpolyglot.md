@@ -1,8 +1,9 @@
 # Get started with tarpolyglot
 
-tarpolyglot lets you run **Python**, **Julia**, and **Rust** code as
-ordinary steps of a [`targets`](https://docs.ropensci.org/targets/)
-pipeline. It adds three pairs of target constructors that mirror
+tarpolyglot lets you run **Python**, **Julia**, **Rust**, and **C++**
+code as ordinary steps of a
+[`targets`](https://docs.ropensci.org/targets/) pipeline. It adds four
+pairs of target constructors that mirror
 [`targets::tar_target()`](https://docs.ropensci.org/targets/reference/tar_target.html)
 /
 [`targets::tar_target_raw()`](https://docs.ropensci.org/targets/reference/tar_target.html):
@@ -12,11 +13,12 @@ pipeline. It adds three pairs of target constructors that mirror
 | Python | [`tar_target_py()`](https://pierre9344.github.io/tarpolyglot/reference/tar_target_py.md) | [`tar_target_py_raw()`](https://pierre9344.github.io/tarpolyglot/reference/tar_target_py_raw.md) | reticulate |
 | Julia | [`tar_target_jl()`](https://pierre9344.github.io/tarpolyglot/reference/tar_target_jl.md) | [`tar_target_jl_raw()`](https://pierre9344.github.io/tarpolyglot/reference/tar_target_jl_raw.md) | JuliaCall |
 | Rust | [`tar_target_rs()`](https://pierre9344.github.io/tarpolyglot/reference/tar_target_rs.md) | [`tar_target_rs_raw()`](https://pierre9344.github.io/tarpolyglot/reference/tar_target_rs_raw.md) | rextendr / extendr |
+| C++ | [`tar_target_cpp()`](https://pierre9344.github.io/tarpolyglot/reference/tar_target_cpp.md) | [`tar_target_cpp_raw()`](https://pierre9344.github.io/tarpolyglot/reference/tar_target_cpp_raw.md) | Rcpp |
 
 Every code block below is shown for illustration and **is not executed**
 when the vignette is built (running it would need a live
-Python/Julia/Rust toolchain and a `_targets.R` project). Copy the pieces
-into your own pipeline.
+Python/Julia/Rust/C++ toolchain and a `_targets.R` project). Copy the
+pieces into your own pipeline.
 
 ## Motivation
 

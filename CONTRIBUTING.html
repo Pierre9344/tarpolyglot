@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="index.html">tarpolyglot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.3.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.3.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -37,7 +37,7 @@
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
       <img src="logo.svg" class="logo" alt=""><h1>Contributing</h1>
-      <small class="dont-index">Source: <a href="https://github.com/Pierre9344/tarpolyglot/blob/v0.3.0/CONTRIBUTING.md" class="external-link"><code>CONTRIBUTING.md</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/Pierre9344/tarpolyglot/blob/main/CONTRIBUTING.md" class="external-link"><code>CONTRIBUTING.md</code></a></small>
     </div>
 
 <div id="contributing" class="section level1">
@@ -62,7 +62,7 @@
 <li>Discuss your code with the maintainer in the pull request thread.</li>
 <li>If everything looks good, the maintainer will merge your code into the project.</li>
 </ol><p>Please also follow these additional guidelines.</p>
-<ul><li>Respect the architecture and reasoning of the package. The vignettes (<code>get_started</code>, <code>python</code>, <code>julia</code>, <code>rust</code>, <code>cpp</code>, <code>scripts</code>) are the design documents; read the one for the language you are touching. A change to the pre/post-script contract usually touches both a constructor in <code>R/tar-target-*.R</code> and its worker in <code>R/run-step*.R</code>, so keep the two in step.</li>
+<ul><li>Respect the architecture and reasoning of the package. The vignettes (<code>tarpolyglot</code>, <code>python</code>, <code>julia</code>, <code>rust</code>, <code>cpp</code>, <code>scripts</code>) are the design documents; read the one for the language you are touching. A change to the pre/post-script contract usually touches both a constructor in <code>R/tar-target-*.R</code> and its worker in <code>R/run-step*.R</code>, so keep the two in step.</li>
 <li>If possible, keep contributions small enough to easily review manually. It is okay to split up your work into multiple pull requests.</li>
 <li>Format your code according to the <a href="https://style.tidyverse.org/" class="external-link">tidyverse style guide</a>. Internal functions are prefixed <code>.tp_</code> and stay unexported.</li>
 <li>Regenerate the documentation with <code>devtools::document()</code>. <code>man/</code> and <code>NAMESPACE</code> are generated, so never edit them by hand. Shared argument documentation lives in <code>R/shared-params.R</code> and is pulled in with <code>@inheritParams tarpolyglot-shared-params</code>, and <code>README.md</code> is knitted from <code>README.Rmd</code> with <code>devtools::build_readme()</code>. A newly exported function also needs an entry in <code>_pkgdown.yml</code>.</li>

@@ -1,6 +1,30 @@
 # Changelog
 
+## tarpolyglot 0.3.1
+
+CRAN release: 2026-12-12
+
+#### Bug fixes
+
+- `julia_version` now resolves when `JULIA_DEPOT_PATH` points somewhere
+  other than the user’s home depot. juliaup keeps its Julia installs
+  under `~/.julia/juliaup` and is not relocated by `JULIA_DEPOT_PATH`,
+  so pointing that variable at a project-local package depot, ordinary
+  Julia practice and what CI caching does, made
+  `tar_target_jl(julia_version = "1.10")` fail with “No juliaup Julia
+  matching version ‘1.10’” on a machine where `juliaup add 1.10` had in
+  fact installed it. The lookup now searches `JULIAUP_DEPOT_PATH`
+  (juliaup’s own setting, accepted both as the juliaup folder and as a
+  depot containing one), then the `JULIA_DEPOT_PATH` entry as before,
+  then `~/.julia/juliaup`, and the error names every directory it
+  searched.
+  [`toolchain_check()`](https://pierre9344.github.io/tarpolyglot/reference/toolchain_check.md)’s
+  Julia version listing uses the same roots, so what it reports is what
+  a `julia_version` would actually select.
+
 ## tarpolyglot 0.3.0
+
+CRAN release: 2026-11-22
 
 #### New features
 
@@ -273,17 +297,19 @@
   [`vignette("cpp")`](https://pierre9344.github.io/tarpolyglot/articles/cpp.md),
   [`vignette("python")`](https://pierre9344.github.io/tarpolyglot/articles/python.md),
   [`vignette("julia")`](https://pierre9344.github.io/tarpolyglot/articles/julia.md),
-  and a new item in `vignette("get_started")`’s “Limitations to know
-  first”: a `crew` worker has access to every core on the machine, not a
-  restricted slice of it, so the real risk with a step that does
-  internal parallel work (RcppParallel, Python `multiprocessing`, Julia
-  `Distributed`) is several workers oversubscribing the machine by each
-  spawning a full width thread or process pool at once, not lack of
-  access to cores. `deployment = "main"` on the parallel-heavy step is
-  the documented fix, since `targets` only ever builds one
-  `main`-deployed target at a time. Demonstrated with a working
-  `deployment = "main"` target in each of `examples/tarpolyglot_cpp`,
-  `examples/tarpolyglot_py`, and `examples/tarpolyglot_jl`.
+  and a new item in
+  [`vignette("tarpolyglot")`](https://pierre9344.github.io/tarpolyglot/articles/tarpolyglot.md)’s
+  “Limitations to know first”: a `crew` worker has access to every core
+  on the machine, not a restricted slice of it, so the real risk with a
+  step that does internal parallel work (RcppParallel, Python
+  `multiprocessing`, Julia `Distributed`) is several workers
+  oversubscribing the machine by each spawning a full width thread or
+  process pool at once, not lack of access to cores.
+  `deployment = "main"` on the parallel-heavy step is the documented
+  fix, since `targets` only ever builds one `main`-deployed target at a
+  time. Demonstrated with a working `deployment = "main"` target in each
+  of `examples/tarpolyglot_cpp`, `examples/tarpolyglot_py`, and
+  `examples/tarpolyglot_jl`.
 - All eight constructors
   ([`tar_target_py()`](https://pierre9344.github.io/tarpolyglot/reference/tar_target_py.md),
   [`tar_target_jl()`](https://pierre9344.github.io/tarpolyglot/reference/tar_target_jl.md),

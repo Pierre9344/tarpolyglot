@@ -24,7 +24,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">tarpolyglot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.3.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.3.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -67,7 +67,7 @@
       <img src="../logo.svg" class="logo" alt=""><h1>Using C++ inside targets</h1>
             
       
-      <small class="dont-index">Source: <a href="https://github.com/Pierre9344/tarpolyglot/blob/v0.3.0/vignettes/cpp.Rmd" class="external-link"><code>vignettes/cpp.Rmd</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/Pierre9344/tarpolyglot/blob/main/vignettes/cpp.Rmd" class="external-link"><code>vignettes/cpp.Rmd</code></a></small>
       <div class="d-none name"><code>cpp.Rmd</code></div>
     </div>
 
@@ -84,7 +84,7 @@ library and exposed as ordinary R functions, which an R
 closely; a C++ step has no live interpreter to reuse either, so most of
 the same ideas apply, with a couple of additions specific to C++ covered
 below (extension packages, and bringing an R function into C++). For a
-gentler tour start with <code>vignette("get_started")</code>.</p>
+gentler tour start with <code><a href="../articles/tarpolyglot.html">vignette("tarpolyglot")</a></code>.</p>
 <p>Code blocks are illustrative and <strong>not executed</strong> when
 the vignette builds (compiling C++ needs a compiler).</p>
 <div class="section level2">
@@ -896,14 +896,14 @@ step, or cap <code>numThreads</code> per step, to avoid it.</li>
 <div class="section level2">
 <h2 id="step-output-and-polyglot_log">Step output and polyglot_log()<a class="anchor" aria-label="anchor" href="#step-output-and-polyglot_log"></a>
 </h2>
-<p>C++ steps are covered by <a href="polyglot_log.html">polyglot_log()</a>, with one caveat:
-<code>Rcpp::Rcout</code> and <code>Rcpp::Rcerr</code>, the idiomatic
-Rcpp printing calls, route through R’s own output connection system, so
-they are captured the same way <code><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat()</a></code> output is. Raw
-<code>std::cout</code> / <code>std::cerr</code> / <code>printf()</code>
-write straight to the OS file descriptor and bypass that system
-entirely, so they are <strong>not</strong> captured, use
-<code>Rcpp::Rcout</code> / <code>Rcpp::Rcerr</code> in compiled code
+<p>C++ steps are covered by <code><a href="../reference/polyglot_log.html">polyglot_log()</a></code>, with one
+caveat: <code>Rcpp::Rcout</code> and <code>Rcpp::Rcerr</code>, the
+idiomatic Rcpp printing calls, route through R’s own output connection
+system, so they are captured the same way <code><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat()</a></code> output is.
+Raw <code>std::cout</code> / <code>std::cerr</code> /
+<code>printf()</code> write straight to the OS file descriptor and
+bypass that system entirely, so they are <strong>not</strong> captured,
+use <code>Rcpp::Rcout</code> / <code>Rcpp::Rcerr</code> in compiled code
 instead of raw C++ streams if you want step output in these logs:</p>
 <div class="sourceCode" id="cb37"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://docs.ropensci.org/targets/reference/tar_option_set.html" class="external-link">tar_option_set</a></span><span class="op">(</span></span>
@@ -949,7 +949,7 @@ compile once with <code><a href="../reference/compile_cpp_lib.html">compile_cpp_
 the full argument reference, <code><a href="../reference/tarpolyglot_map.html">?tarpolyglot_map</a></code>,
 <code><a href="../reference/compile_cpp_lib.html">?compile_cpp_lib</a></code>, and <code><a href="../reference/run_cpp_step_prebuilt.html">?run_cpp_step_prebuilt</a></code>
 for compile once and library reuse, <code><a href="../reference/polyglot_log.html">?polyglot_log</a></code> for step
-logging, and <code>vignette("get_started")</code> for how C++ steps fit
+logging, and <code><a href="../articles/tarpolyglot.html">vignette("tarpolyglot")</a></code> for how C++ steps fit
 alongside Python/Julia/Rust and <code>crew</code>.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

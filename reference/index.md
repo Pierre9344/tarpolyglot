@@ -4,7 +4,8 @@
 
 - [`tarpolyglot`](https://pierre9344.github.io/tarpolyglot/reference/tarpolyglot-package.md)
   [`tarpolyglot-package`](https://pierre9344.github.io/tarpolyglot/reference/tarpolyglot-package.md)
-  : tarpolyglot: run Python, Julia, and Rust as targets pipeline steps
+  : tarpolyglot: run Python, Julia, Rust, and C++ as targets pipeline
+  steps
 
 ## Target constructors
 

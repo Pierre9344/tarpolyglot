@@ -46,7 +46,7 @@ circumstances. Here are the recommended steps.
 Please also follow these additional guidelines.
 
 - Respect the architecture and reasoning of the package. The vignettes
-  (`get_started`, `python`, `julia`, `rust`, `cpp`, `scripts`) are the
+  (`tarpolyglot`, `python`, `julia`, `rust`, `cpp`, `scripts`) are the
   design documents; read the one for the language you are touching. A
   change to the pre/post-script contract usually touches both a
   constructor in `R/tar-target-*.R` and its worker in `R/run-step*.R`,

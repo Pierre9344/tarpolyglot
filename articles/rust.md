@@ -6,7 +6,8 @@ This vignette covers running **Rust** as `targets` steps with
 from a Python or Julia one: there is **no live interpreter**. Instead
 the `#[extendr]` functions in your script are *compiled* into a dynamic
 library and exposed as ordinary R functions, which an R **post-script**
-then calls. For a gentler tour start with `vignette("get_started")`.
+then calls. For a gentler tour start with
+[`vignette("tarpolyglot")`](https://pierre9344.github.io/tarpolyglot/articles/tarpolyglot.md).
 
 Code blocks are illustrative and **not executed** when the vignette
 builds (compiling Rust needs a toolchain).
@@ -71,10 +72,11 @@ of the following:
   [`tar_target_path()`](https://pierre9344.github.io/tarpolyglot/reference/tar_target_path.md),
   `pattern`, `resources`, `cue`, and so on).
 - **API symmetry** with
-  [`tar_target_py()`](https://pierre9344.github.io/tarpolyglot/reference/tar_target_py.md)
-  and
+  [`tar_target_py()`](https://pierre9344.github.io/tarpolyglot/reference/tar_target_py.md),
   [`tar_target_jl()`](https://pierre9344.github.io/tarpolyglot/reference/tar_target_jl.md),
-  so a polyglot pipeline reads the same way across all three languages.
+  and
+  [`tar_target_cpp()`](https://pierre9344.github.io/tarpolyglot/reference/tar_target_cpp.md),
+  so a polyglot pipeline reads the same way across all four languages.
 
 If none of those apply, the plain
 [`tar_target()`](https://docs.ropensci.org/targets/reference/tar_target.html)
@@ -365,8 +367,13 @@ where they are rewritten to the plain `targets` pattern: Python and
 Julia reuse a live interpreter, so there is nothing to compile and
 nothing to reuse.
 [`tarpolyglot_map()`](https://pierre9344.github.io/tarpolyglot/reference/tarpolyglot_map.md)
-on a Python step is therefore exactly `map()`. This lets one pipeline
-branch every language with the same helper. The four files involved:
+on a Python step is therefore exactly `map()`. On
+[`tar_target_cpp()`](https://pierre9344.github.io/tarpolyglot/reference/tar_target_cpp.md)
+they compile the C++ library once instead, the same idea as here but for
+a different toolchain (see
+[`vignette("cpp")`](https://pierre9344.github.io/tarpolyglot/articles/cpp.md)).
+This lets one pipeline branch every language with the same helper. The
+four files involved:
 
 `py/sq.py`:
 
@@ -630,5 +637,6 @@ for the full argument reference,
 [`?compile_rs_lib`](https://pierre9344.github.io/tarpolyglot/reference/compile_rs_lib.md),
 and
 [`?run_rs_step_prebuilt`](https://pierre9344.github.io/tarpolyglot/reference/run_rs_step_prebuilt.md)
-for compile-once and library reuse, and `vignette("get_started")` for
-how Rust steps fit alongside Python/Julia and `crew`.
+for compile-once and library reuse, and
+[`vignette("tarpolyglot")`](https://pierre9344.github.io/tarpolyglot/articles/tarpolyglot.md)
+for how Rust steps fit alongside Python/Julia and `crew`.

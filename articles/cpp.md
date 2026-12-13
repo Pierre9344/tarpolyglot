@@ -12,7 +12,8 @@ into a shared library and exposed as ordinary R functions, which an R
 closely; a C++ step has no live interpreter to reuse either, so most of
 the same ideas apply, with a couple of additions specific to C++ covered
 below (extension packages, and bringing an R function into C++). For a
-gentler tour start with `vignette("get_started")`.
+gentler tour start with
+[`vignette("tarpolyglot")`](https://pierre9344.github.io/tarpolyglot/articles/tarpolyglot.md).
 
 Code blocks are illustrative and **not executed** when the vignette
 builds (compiling C++ needs a compiler).
@@ -873,7 +874,7 @@ two libraries in the same expression.
 ## Step output and polyglot_log()
 
 C++ steps are covered by
-[polyglot_log()](https://pierre9344.github.io/tarpolyglot/articles/polyglot_log.md),
+[`polyglot_log()`](https://pierre9344.github.io/tarpolyglot/reference/polyglot_log.md),
 with one caveat: `Rcpp::Rcout` and `Rcpp::Rcerr`, the idiomatic Rcpp
 printing calls, route through R’s own output connection system, so they
 are captured the same way [`cat()`](https://rdrr.io/r/base/cat.html)
@@ -936,5 +937,6 @@ and
 [`?run_cpp_step_prebuilt`](https://pierre9344.github.io/tarpolyglot/reference/run_cpp_step_prebuilt.md)
 for compile once and library reuse,
 [`?polyglot_log`](https://pierre9344.github.io/tarpolyglot/reference/polyglot_log.md)
-for step logging, and `vignette("get_started")` for how C++ steps fit
-alongside Python/Julia/Rust and `crew`.
+for step logging, and
+[`vignette("tarpolyglot")`](https://pierre9344.github.io/tarpolyglot/articles/tarpolyglot.md)
+for how C++ steps fit alongside Python/Julia/Rust and `crew`.

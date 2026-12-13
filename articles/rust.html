@@ -24,7 +24,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">tarpolyglot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.3.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.3.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -67,7 +67,7 @@
       <img src="../logo.svg" class="logo" alt=""><h1>Using Rust inside targets</h1>
             
       
-      <small class="dont-index">Source: <a href="https://github.com/Pierre9344/tarpolyglot/blob/v0.3.0/vignettes/rust.Rmd" class="external-link"><code>vignettes/rust.Rmd</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/Pierre9344/tarpolyglot/blob/main/vignettes/rust.Rmd" class="external-link"><code>vignettes/rust.Rmd</code></a></small>
       <div class="d-none name"><code>rust.Rmd</code></div>
     </div>
 
@@ -80,7 +80,7 @@ interpreter</strong>. Instead the <code>#[extendr]</code> functions in
 your script are <em>compiled</em> into a dynamic library and exposed as
 ordinary R functions, which an R <strong>post-script</strong> then
 calls. For a gentler tour start with
-<code>vignette("get_started")</code>.</p>
+<code><a href="../articles/tarpolyglot.html">vignette("tarpolyglot")</a></code>.</p>
 <p>Code blocks are illustrative and <strong>not executed</strong> when
 the vignette builds (compiling Rust needs a toolchain).</p>
 <div class="section level2">
@@ -136,9 +136,9 @@ that build only.</li>
 <code>pattern</code>, <code>resources</code>, <code>cue</code>, and so
 on).</li>
 <li>
-<strong>API symmetry</strong> with <code><a href="../reference/tar_target_py.html">tar_target_py()</a></code> and
-<code><a href="../reference/tar_target_jl.html">tar_target_jl()</a></code>, so a polyglot pipeline reads the same way
-across all three languages.</li>
+<strong>API symmetry</strong> with <code><a href="../reference/tar_target_py.html">tar_target_py()</a></code>,
+<code><a href="../reference/tar_target_jl.html">tar_target_jl()</a></code>, and <code><a href="../reference/tar_target_cpp.html">tar_target_cpp()</a></code>, so a
+polyglot pipeline reads the same way across all four languages.</li>
 </ul>
 <p>If none of those apply, the plain <code><a href="https://docs.ropensci.org/targets/reference/tar_target.html" class="external-link">tar_target()</a></code> above is
 simpler and gives up nothing. The rest of this vignette documents
@@ -462,8 +462,10 @@ helpers are simply the opt-in that adds compile-once on Rust.</p>
 <code>targets</code> pattern: Python and Julia reuse a live interpreter,
 so there is nothing to compile and nothing to reuse.
 <code><a href="../reference/tarpolyglot_map.html">tarpolyglot_map()</a></code> on a Python step is therefore exactly
-<code>map()</code>. This lets one pipeline branch every language with
-the same helper. The four files involved:</p>
+<code>map()</code>. On <code><a href="../reference/tar_target_cpp.html">tar_target_cpp()</a></code> they compile the
+C++ library once instead, the same idea as here but for a different
+toolchain (see <code><a href="../articles/cpp.html">vignette("cpp")</a></code>). This lets one pipeline
+branch every language with the same helper. The four files involved:</p>
 <p><code>py/sq.py</code>:</p>
 <div class="sourceCode" id="cb15"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" tabindex="-1"></a>result <span class="op">=</span> x <span class="op">**</span> <span class="dv">2</span></span></code></pre></div>
 <p><code>R/push.R</code> (pre-script for the Python step,
@@ -675,7 +677,7 @@ steps, compile once with <code><a href="../reference/compile_rs_lib.html">compil
 <p>See <code><a href="../reference/tar_target_rs.html">?tar_target_rs</a></code> and <code><a href="../reference/run_rs_step.html">?run_rs_step</a></code> for the
 full argument reference, <code><a href="../reference/tarpolyglot_map.html">?tarpolyglot_map</a></code>,
 <code><a href="../reference/compile_rs_lib.html">?compile_rs_lib</a></code>, and <code><a href="../reference/run_rs_step_prebuilt.html">?run_rs_step_prebuilt</a></code> for
-compile-once and library reuse, and <code>vignette("get_started")</code>
+compile-once and library reuse, and <code><a href="../articles/tarpolyglot.html">vignette("tarpolyglot")</a></code>
 for how Rust steps fit alongside Python/Julia and <code>crew</code>.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
